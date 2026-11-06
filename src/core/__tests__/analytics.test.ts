@@ -8,12 +8,14 @@ import {
   e1rmSeries,
   epley1rm,
   formatNumber,
+  isoWeekNumber,
   muscleVolume,
   personalBests,
   totalTonnage,
   trendOf,
   weekStart,
   weeklySummaries,
+  weekLabel,
   type SetRecord,
   type WorkoutRecord,
 } from "../analytics";
@@ -127,6 +129,25 @@ describe("недельные срезы", () => {
     const weeks = weeklySummaries({ sets: [], workouts: [], todayIso: TODAY, weeks: 4 });
     expect(weeks).toHaveLength(4);
     expect(weeks.every((w) => w.tonnage === 0 && w.sets === 0 && w.avgRpe === null)).toBe(true);
+  });
+
+  it("недели подписываются номером W45, а не датой", () => {
+    const weeks = weeklySummaries({ sets, workouts, todayIso: TODAY, weeks: 3 });
+    expect(weeks.map((w) => w.label)).toEqual(["W42", "W43", "W44"]);
+  });
+});
+
+describe("isoWeekNumber / weekLabel", () => {
+  it("ISO-неделя считается правильно", () => {
+    expect(isoWeekNumber("2026-10-26")).toBe(44); // понедельник
+    expect(isoWeekNumber("2026-11-01")).toBe(44); // воскресенье той же недели
+    expect(isoWeekNumber("2026-11-02")).toBe(45); // понедельник новой недели
+    expect(isoWeekNumber("2026-01-01")).toBe(1);   // Новый год всегда в W1
+  });
+
+  it("битая дата — null, подпись откатывается к дате", () => {
+    expect(isoWeekNumber("не дата")).toBeNull();
+    expect(weekLabel("не дата")).toBe(dayMonth("не дата"));
   });
 });
 

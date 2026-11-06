@@ -74,6 +74,28 @@ export function dayMonth(iso: string): string {
   return `${parsed[2]}.${String(parsed[1]).padStart(2, "0")}`;
 }
 
+/** Номер недели по ISO (неделя, содержащая первый четверг года = W1). null — дата битая. */
+export function isoWeekNumber(iso: string): number | null {
+  const parsed = parseIso(iso);
+  if (!parsed) return null;
+  const [y, m, d] = parsed;
+  const target = new Date(Date.UTC(y, m - 1, d));
+  if (Number.isNaN(target.getTime())) return null;
+  // Четверг этой недели определяет ISO-год: неделя принадлежит году своего четверга
+  const dayNum = (target.getUTCDay() + 6) % 7; // 0 = понедельник
+  target.setUTCDate(target.getUTCDate() - dayNum + 3);
+  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4));
+  const shift = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - shift + 3);
+  return 1 + Math.round((target.getTime() - firstThursday.getTime()) / (7 * DAY_MS));
+}
+
+/** «W45» — подпись недели по номеру, как просят. */
+export function weekLabel(iso: string): string {
+  const week = isoWeekNumber(iso);
+  return week === null ? dayMonth(iso) : `W${week}`;
+}
+
 /** Оценка 1ПМ по Эпли. null — если оценивать бессмысленно (свой вес, много повторов). */
 export function epley1rm(weightKg: number, reps: number): number | null {
   if (!finite(weightKg) || weightKg <= 0) return null;
@@ -159,7 +181,7 @@ export function weeklySummaries(params: {
     const bucket = buckets.get(start)!;
     return {
       weekStart: start,
-      label: dayMonth(start),
+      label: weekLabel(start),
       workouts: bucket.workouts.size,
       sets: bucket.sets,
       tonnage: Math.round(bucket.tonnage),

@@ -160,7 +160,12 @@ describe("readiness — устойчивость к мусору", () => {
   });
 
   it("ровно 7 — уже блокирует", () => {
-    expect(computeReadiness(brief({ soreness: { back: 7 } })).blockedGroups).toEqual(["back"]);
+    // «Спина» в брифе — это спина, широчайшие и трапеции сразу
+    expect(computeReadiness(brief({ soreness: { back: 7 } })).blockedGroups).toEqual([
+      "back",
+      "lats",
+      "traps",
+    ]);
     expect(computeReadiness(brief({ soreness: { back: 6.99 } })).blockedGroups).toEqual([]);
   });
 });

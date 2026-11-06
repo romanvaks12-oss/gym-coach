@@ -37,11 +37,16 @@ export function LineChart({
   format,
   unit,
   ariaLabel,
+  goal,
+  goalLabel,
 }: {
   points: { label: string; value: number }[];
   format: (value: number) => string;
   unit: string;
   ariaLabel: string;
+  /** Целевое значение — рисуем пунктирной линией-ориентиром */
+  goal?: number | null;
+  goalLabel?: string;
 }) {
   const gradientId = `chart${useId().replace(/:/g, "")}`;
 
@@ -57,8 +62,11 @@ export function LineChart({
   const padBottom = 22;
 
   const values = points.map((p) => p.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const withGoal = goal === null || goal === undefined || !Number.isFinite(goal)
+    ? values
+    : [...values, goal];
+  const min = Math.min(...withGoal);
+  const max = Math.max(...withGoal);
   const span = max - min || Math.max(1, max * 0.05);
 
   const x = (index: number) =>
@@ -105,6 +113,21 @@ export function LineChart({
 
       <path d={area} fill={`url(#${gradientId})`} />
       <path d={line} className="chart__line" />
+
+      {goal !== null && goal !== undefined && Number.isFinite(goal) && (
+        <>
+          <line
+            x1={padLeft}
+            x2={W - padRight}
+            y1={y(goal)}
+            y2={y(goal)}
+            className="chart__goal"
+          />
+          <text x={W - padRight} y={y(goal) - 3} textAnchor="end" className="chart__goallabel">
+            {goalLabel ?? format(goal)}
+          </text>
+        </>
+      )}
 
       {points.map((point, index) => (
         <circle

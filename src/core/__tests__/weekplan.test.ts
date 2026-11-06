@@ -22,11 +22,18 @@ describe("isoWeekday", () => {
 
 describe("normalizeWeekPlan", () => {
   it("битые и чужие значения превращает в отдых", () => {
-    const plan = normalizeWeekPlan({ 1: "upper", 2: "что-то", 3: null, 4: 5 });
-    expect(plan[1]).toBe("upper");
+    const plan = normalizeWeekPlan({ 1: "chest", 2: "что-то", 3: null, 4: 5 });
+    expect(plan[1]).toBe("chest");
     expect(plan[2]).toBe("rest");
     expect(plan[3]).toBe("rest");
     expect(plan[4]).toBe("rest");
+  });
+
+  it("старые верх/низ/всё тело переводит в новые дни", () => {
+    const plan = normalizeWeekPlan({ 1: "upper", 3: "lower", 5: "full" });
+    expect(plan[1]).toBe("chest");
+    expect(plan[3]).toBe("legs");
+    expect(plan[5]).toBe("back");
   });
 
   it("на пустом значении отдаёт заготовку", () => {
@@ -35,29 +42,29 @@ describe("normalizeWeekPlan", () => {
   });
 
   it("всегда содержит все семь дней", () => {
-    const plan = normalizeWeekPlan({ 1: "lower" });
+    const plan = normalizeWeekPlan({ 1: "legs" });
     for (let day = 1; day <= 7; day += 1) expect(plan[day]).toBeDefined();
   });
 });
 
 describe("plannedDayFor / nextTrainingDay", () => {
-  const plan = normalizeWeekPlan({ 1: "upper", 3: "lower", 5: "full" });
+  const plan = normalizeWeekPlan({ 1: "chest", 3: "legs", 5: "back" });
 
   it("берёт день недели из плана", () => {
-    expect(plannedDayFor(plan, "2026-10-26")).toBe("upper"); // пн
+    expect(plannedDayFor(plan, "2026-10-26")).toBe("chest"); // пн
     expect(plannedDayFor(plan, "2026-10-27")).toBe("rest"); // вт
-    expect(plannedDayFor(plan, "2026-10-30")).toBe("full"); // пт
+    expect(plannedDayFor(plan, "2026-10-30")).toBe("back"); // пт
   });
 
   it("находит ближайшую тренировку, включая сегодня", () => {
     expect(nextTrainingDay(plan, "2026-10-26")).toEqual({
       dateIso: "2026-10-26",
-      dayType: "upper",
+      dayType: "chest",
       inDays: 0,
     });
     expect(nextTrainingDay(plan, "2026-10-27")).toEqual({
       dateIso: "2026-10-28",
-      dayType: "lower",
+      dayType: "legs",
       inDays: 1,
     });
   });
@@ -65,7 +72,7 @@ describe("plannedDayFor / nextTrainingDay", () => {
   it("переходит через воскресенье на следующую неделю", () => {
     const next = nextTrainingDay(plan, "2026-10-31"); // сб → пн 2 ноября
     expect(next?.dateIso).toBe("2026-11-02");
-    expect(next?.dayType).toBe("upper");
+    expect(next?.dayType).toBe("chest");
     expect(next?.inDays).toBe(2);
   });
 

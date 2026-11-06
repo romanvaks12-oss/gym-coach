@@ -3,38 +3,80 @@
  * Stores mirror the domain types. Data is the single source of truth for the UI;
  * Google Sheets is a durable mirror (see skill sheets-backend).
  */
-import type { AppSettings, BodyMetric, SetLog, Workout } from "../types";
+import type { AppSettings, BodyMetric, RunLog, SetLog, Workout } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 
 const DB_NAME = "gym-coach";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
-export type StoreName = "workouts" | "sets" | "body" | "meta";
+export type StoreName = "workouts" | "sets" | "body" | "runs" | "meta";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+/** Сколько ждём базу, прежде чем показать ошибку вместо вечного «Считаю…» */
+const OPEN_TIMEOUT_MS = 6000;
+
+const STORES: {
+  name: StoreName;
+  keyPath?: string;
+  index?: { name: string; keyPath: string };
+}[] = [
+  { name: "workouts", keyPath: "id" },
+  { name: "sets", keyPath: "id", index: { name: "byWorkout", keyPath: "workoutId" } },
+  { name: "body", keyPath: "id" },
+  { name: "runs", keyPath: "id" },
+  { name: "meta" },
+];
+
+function createStores(db: IDBDatabase): void {
+  for (const store of STORES) {
+    if (db.objectStoreNames.contains(store.name)) continue;
+    const created = db.createObjectStore(
+      store.name,
+      store.keyPath ? { keyPath: store.keyPath } : undefined,
+    );
+    if (store.index) created.createIndex(store.index.name, store.index.keyPath);
+  }
+}
+
+function requestDb(version?: number): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request =
+      version === undefined ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
+    request.onupgradeneeded = () => createStores(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // Другая вкладка просит обновить схему — отдаём соединение, иначе она встанет навсегда
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    request.onerror = () => reject(request.error ?? new Error("Не удалось открыть базу"));
+    // Блокировка старой вкладкой: не висим, а честно падаем в запасной вариант
+    request.onblocked = () => reject(new Error("База занята другой вкладкой"));
+  });
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("База не отвечает")), ms),
+    ),
+  ]);
+}
+
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains("workouts")) {
-        db.createObjectStore("workouts", { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains("sets")) {
-        const store = db.createObjectStore("sets", { keyPath: "id" });
-        store.createIndex("byWorkout", "workoutId");
-      }
-      if (!db.objectStoreNames.contains("body")) {
-        db.createObjectStore("body", { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains("meta")) {
-        db.createObjectStore("meta");
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+  dbPromise = (async () => {
+    try {
+      return await withTimeout(requestDb(DB_VERSION), OPEN_TIMEOUT_MS);
+    } catch {
+      // Схему обновить не дали (старая вкладка) — работаем на той версии, что есть
+      return await withTimeout(requestDb(), OPEN_TIMEOUT_MS);
+    }
+  })().catch((error: unknown) => {
+    dbPromise = null;
+    throw error;
   });
   return dbPromise;
 }
@@ -112,13 +154,15 @@ export interface ExportPayload {
   workouts: Workout[];
   sets: SetLog[];
   body: BodyMetric[];
+  runs?: RunLog[];
 }
 
 export async function exportAll(): Promise<ExportPayload> {
-  const [workouts, sets, body, settings] = await Promise.all([
+  const [workouts, sets, body, runs, settings] = await Promise.all([
     db.getAll<Workout>("workouts"),
     db.getAll<SetLog>("sets"),
     db.getAll<BodyMetric>("body"),
+    db.getAll<RunLog>("runs"),
     loadSettings(),
   ]);
   return {
@@ -127,16 +171,23 @@ export async function exportAll(): Promise<ExportPayload> {
     workouts,
     sets,
     body,
+    runs,
   };
 }
 
-export async function countAll(): Promise<{ workouts: number; sets: number; body: number }> {
-  const [workouts, sets, body] = await Promise.all([
+export async function countAll(): Promise<{
+  workouts: number;
+  sets: number;
+  body: number;
+  runs: number;
+}> {
+  const [workouts, sets, body, runs] = await Promise.all([
     db.getAll<Workout>("workouts"),
     db.getAll<SetLog>("sets"),
     db.getAll<BodyMetric>("body"),
+    db.getAll<RunLog>("runs"),
   ]);
-  return { workouts: workouts.length, sets: sets.length, body: body.length };
+  return { workouts: workouts.length, sets: sets.length, body: body.length, runs: runs.length };
 }
 
 const ACTIVE_SESSION_KEY = "activeSession";

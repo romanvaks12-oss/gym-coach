@@ -50,9 +50,12 @@ function half(
 export default function MuscleMap({
   primary,
   secondary,
+  compact = false,
 }: {
   primary: MuscleGroup;
   secondary: MuscleGroup[];
+  /** Маленький силуэт для карточки на главной: без подписей и легенды */
+  compact?: boolean;
 }) {
   const uid = useId().replace(/[:]/g, "");
   const gradientId = `body-${uid}`;
@@ -97,6 +100,16 @@ export default function MuscleMap({
       </g>
     </>
   );
+
+  if (compact) {
+    return (
+      <div className="mini-map" aria-hidden="true">
+        <svg viewBox="0 0 200 460">
+          {renderView("front")}
+        </svg>
+      </div>
+    );
+  }
 
   return (
     <div className="musclemap">

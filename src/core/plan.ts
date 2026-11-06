@@ -2,15 +2,23 @@ import type { Brief, Exercise, MuscleGroup, Pattern } from "../types";
 import { MUSCLE_LABELS } from "../domain/catalog";
 import { nextTarget, type PerformedSet } from "./progression";
 import { saneBodyWeightKg } from "./validation";
-import type { ReadinessResult } from "./readiness";
+import { sorenessOf, type ReadinessResult } from "./readiness";
 
-export type DayType = "full" | "upper" | "lower";
+/**
+ * Тип дня. Дни называем по крупной группе, как в зале: грудь, спина, ноги.
+ * Мелкие группы подмешиваем к крупной (руки — к груди, плечи — к спине),
+ * а custom — тренировка, собранная вручную по чипсам.
+ */
+export type DayType = "chest" | "back" | "legs" | "custom";
+export type TemplateDay = Exclude<DayType, "custom">;
+export const TEMPLATE_DAYS: TemplateDay[] = ["chest", "back", "legs"];
 
 /** Названия типов дня — одни и те же в плане, планировщике недели и истории */
 export const DAY_TYPE_LABELS: Record<DayType, string> = {
-  full: "Всё тело",
-  upper: "Верх",
-  lower: "Низ",
+  chest: "Грудь и руки",
+  back: "Спина и плечи",
+  legs: "Ноги",
+  custom: "Свой набор",
 };
 
 export interface PlanItem {
@@ -48,35 +56,32 @@ interface Slot {
   patterns?: Pattern[];
 }
 
-const TEMPLATES: Record<DayType, { title: string; focus: MuscleGroup[]; slots: Slot[] }> = {
-  full: {
-    title: DAY_TYPE_LABELS.full,
-    focus: ["quads", "chest", "back", "shoulders", "hamstrings", "core"],
-    slots: [
-      { muscles: ["quads"], patterns: ["squat"] },
-      { muscles: ["chest"], patterns: ["push"] },
-      { muscles: ["back", "lats"], patterns: ["pull"] },
-      { muscles: ["shoulders"], patterns: ["push"] },
-      { muscles: ["hamstrings", "glutes"], patterns: ["hinge"] },
-      { muscles: ["core"], patterns: ["core"] },
-      { muscles: ["biceps", "triceps"], patterns: ["isolation"] },
-    ],
-  },
-  upper: {
-    title: DAY_TYPE_LABELS.upper,
-    focus: ["chest", "back", "lats", "shoulders", "biceps", "triceps"],
+const TEMPLATES: Record<TemplateDay, { title: string; focus: MuscleGroup[]; slots: Slot[] }> = {
+  chest: {
+    title: DAY_TYPE_LABELS.chest,
+    focus: ["chest", "triceps", "biceps", "core"],
     slots: [
       { muscles: ["chest"], patterns: ["push"] },
-      { muscles: ["back", "lats"], patterns: ["pull"] },
-      { muscles: ["shoulders"], patterns: ["push"] },
-      { muscles: ["back", "lats"], patterns: ["pull"] },
-      { muscles: ["triceps"], patterns: ["isolation"] },
+      { muscles: ["chest"], patterns: ["isolation"] },
+      { muscles: ["triceps"], patterns: ["isolation", "push"] },
       { muscles: ["biceps"], patterns: ["isolation"] },
       { muscles: ["core"], patterns: ["core"] },
     ],
   },
-  lower: {
-    title: DAY_TYPE_LABELS.lower,
+  back: {
+    title: DAY_TYPE_LABELS.back,
+    focus: ["back", "lats", "shoulders", "traps", "core"],
+    slots: [
+      { muscles: ["back"], patterns: ["pull"] },
+      { muscles: ["lats"], patterns: ["pull"] },
+      { muscles: ["shoulders"], patterns: ["push"] },
+      { muscles: ["traps"], patterns: ["isolation"] },
+      { muscles: ["biceps"], patterns: ["isolation"] },
+      { muscles: ["core"], patterns: ["core"] },
+    ],
+  },
+  legs: {
+    title: DAY_TYPE_LABELS.legs,
     focus: ["quads", "hamstrings", "glutes", "calves", "core"],
     slots: [
       { muscles: ["quads"], patterns: ["squat"] },
@@ -90,7 +95,12 @@ const TEMPLATES: Record<DayType, { title: string; focus: MuscleGroup[]; slots: S
   },
 };
 
-const NEXT_DAY: Record<DayType, DayType> = { upper: "lower", lower: "upper", full: "upper" };
+const NEXT_DAY: Record<DayType, DayType> = {
+  chest: "back",
+  back: "legs",
+  legs: "chest",
+  custom: "custom",
+};
 
 /** Крупные группы восстанавливаются дольше: им нужно 2 дня отдыха, мелким — 1 */
 const LARGE_GROUPS: MuscleGroup[] = [
@@ -134,6 +144,35 @@ export function daysSinceMuscle(
     if (!latest || set.date > latest) latest = set.date;
   }
   return latest ? daysBetween(latest, todayIso) : null;
+}
+
+/**
+ * Отдых после подхода по умолчанию. Его можно поменять в тренировке — выбор запоминается
+ * для этого упражнения.
+ */
+export function restSecondsFor(ex: Exercise): number {
+  if (ex.measure === "time") return 60;
+  if (ex.pattern === "core") return 60;
+  if (ex.pattern === "squat" || ex.pattern === "hinge" || ex.pattern === "lunge") return 150;
+  if (ex.isCompound) return 120;
+  return 60;
+}
+
+/** Варианты отдыха в интерфейсе: от короткого до длинного */
+export const REST_CHOICES = [45, 60, 90, 120, 150, 180] as const;
+
+/** Сколько дней назад делали это упражнение (999 — никогда). Для ротации вариантов */
+export function daysSinceExercise(
+  history: PerformedSet[],
+  exerciseId: string,
+  todayIso: string,
+): number {
+  let latest: string | null = null;
+  for (const set of history) {
+    if (set.exerciseId !== exerciseId) continue;
+    if (!latest || set.date > latest) latest = set.date;
+  }
+  return latest ? daysBetween(latest, todayIso) : 999;
 }
 
 /** Рабочие подходы на группу за последние 7 дней */
@@ -214,7 +253,7 @@ export function buildPlanItem({
     usesBodyweight: ex.usesBodyweight,
     lastSets,
   });
-  const restSec = isTime ? 60 : ex.isCompound ? 120 : 75;
+  const restSec = restSecondsFor(ex);
 
   return {
     exerciseId: ex.id,
@@ -271,7 +310,7 @@ function buildRecovery(
 }
 
 function scoreDay(
-  dayType: DayType,
+  dayType: TemplateDay,
   recovery: RecoveryContext,
   readiness: ReadinessResult,
   available: Set<MuscleGroup>,
@@ -313,6 +352,8 @@ function pickExercise(
   exercises: Exercise[],
   used: Set<string>,
   recovery: RecoveryContext,
+  history: PerformedSet[],
+  todayIso: string,
 ): Exercise | undefined {
   const base = exercises.filter(
     (ex) => slot.muscles.includes(ex.primaryMuscle) && !used.has(ex.id) && recovery.ready(ex.primaryMuscle),
@@ -320,7 +361,13 @@ function pickExercise(
   const preferred = slot.patterns ? base.filter((ex) => slot.patterns!.includes(ex.pattern)) : base;
   const pool = preferred.length > 0 ? preferred : base;
   if (pool.length === 0) return undefined;
-  return [...pool].sort((a, b) => Number(b.isCompound) - Number(a.isCompound))[0];
+  // Сначала база (compound), а внутри уровня — то, что давно не делали: упражнения чередуются
+  return [...pool].sort(
+    (a, b) =>
+      Number(b.isCompound) - Number(a.isCompound) ||
+      daysSinceExercise(history, b.id, todayIso) - daysSinceExercise(history, a.id, todayIso) ||
+      a.id.localeCompare(b.id),
+  )[0];
 }
 
 export function buildPlans(params: {
@@ -338,25 +385,18 @@ export function buildPlans(params: {
   const recovery = buildRecovery(history, exercises, readiness, todayIso);
   const available = new Set(exercises.map((e) => e.primaryMuscle));
 
-  const ranked = (["full", "upper", "lower"] as DayType[])
-    .map((dayType) => {
-      const scored = scoreDay(dayType, recovery, readiness, available);
-      const rotationBonus = lastDayType && dayType === NEXT_DAY[lastDayType] ? 4 : 0;
-      // Когда история уже есть, сплит важнее «всего тела»: full — запасной вариант
-      const splitBonus = dayType === "full" && history.length > 0 ? -1.5 : 0;
-      // Планировщик недели главнее ротации, но не главнее восстановления:
-      // тип дня, который сейчас нельзя, просто не попадёт в список (usable < 2)
-      const planBonus = preferredDayType === dayType ? 100 : 0;
-      return { dayType, ...scored, total: scored.score + rotationBonus + splitBonus + planBonus };
-    })
+  const ranked = TEMPLATE_DAYS.map((dayType) => {
+    const scored = scoreDay(dayType, recovery, readiness, available);
+    const rotationBonus = lastDayType && dayType === NEXT_DAY[lastDayType] ? 4 : 0;
+    // Планировщик недели главнее ротации, но не главнее восстановления:
+    // тип дня, который сейчас нельзя, просто не попадёт в список (usable < 2)
+    const planBonus = preferredDayType === dayType ? 100 : 0;
+    return { dayType, ...scored, total: scored.score + rotationBonus + planBonus };
+  })
     .filter((candidate) => candidate.usable >= 2)
     .sort((a, b) => b.total - a.total);
 
-  const historyEmpty = history.length === 0;
-  const ordered =
-    historyEmpty && ranked.length > 0 && !preferredDayType
-      ? [{ ...ranked[0], dayType: "full" as DayType }, ...ranked.filter((r) => r.dayType !== "full")]
-      : ranked;
+  const ordered = ranked;
 
   if (ordered.length === 0) return [];
 
@@ -364,13 +404,13 @@ export function buildPlans(params: {
   const maxItems = slotsForMinutes(brief.minutes);
 
   return ordered.slice(0, limit).map((candidate) => {
-    const template = TEMPLATES[candidate.dayType];
+    const template = TEMPLATES[candidate.dayType as TemplateDay];
     const used = new Set<string>();
     const items: PlanItem[] = [];
 
     for (const slot of template.slots) {
       if (items.length >= maxItems) break;
-      const ex = pickExercise(slot, exercises, used, recovery);
+      const ex = pickExercise(slot, exercises, used, recovery, history, todayIso);
       if (!ex) continue;
       used.add(ex.id);
 
@@ -384,14 +424,47 @@ export function buildPlans(params: {
       );
     }
 
+    // Подтягиваем то, что давно не тренировалось: группа из другого дня
+    // вставляется сюда, если для неё есть место по времени. Без истории
+    // не подмешиваем — иначе первый день будет из всего подряд.
+    if (history.length > 0 && items.length < maxItems) {
+      const stale = [...available]
+        .map((muscle) => ({
+          muscle,
+          days: daysSinceMuscle(history, exercises, muscle, todayIso) ?? 99,
+        }))
+        .filter(({ days }) => days >= 7)
+        .sort((a, b) => b.days - a.days)
+        .slice(0, 2);
+
+      for (const { muscle } of stale) {
+        if (items.length >= maxItems) break;
+        const extra = pickExercise(
+          { muscles: [muscle] },
+          exercises,
+          used,
+          recovery,
+          history,
+          todayIso,
+        );
+        if (!extra) continue;
+        used.add(extra.id);
+        items.push(
+          buildPlanItem({
+            exercise: extra,
+            history,
+            volumeMultiplier: readiness.volumeMultiplier,
+            band: readiness.band,
+          }),
+        );
+      }
+    }
+
     const estimatedMin = Math.round(
       items.reduce((sum, item) => sum + item.sets * ((item.restSec + 45) / 60), 0),
     );
 
-    const reason =
-      historyEmpty && candidate.dayType === "full"
-        ? "Нет истории: начинаем с базы на всё тело, вес подбираем по ощущениям (RPE 7)"
-        : candidate.reason;
+    const reason = candidate.reason;
 
     return {
       id: `${candidate.dayType}-${todayIso}`,
@@ -405,4 +478,173 @@ export function buildPlans(params: {
       bodyWeightKg: saneBodyWeightKg(brief.bodyWeightKg),
     };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* План по выбору пользователя: «сегодня плечи и бицепс»               */
+/* ------------------------------------------------------------------ */
+
+/** Какие движения предпочитаем под каждую группу (первые — главные) */
+const FOCUS_PATTERNS: Record<MuscleGroup, Pattern[]> = {
+  chest: ["push", "isolation"],
+  back: ["pull", "isolation"],
+  lats: ["pull", "isolation"],
+  quads: ["squat", "lunge", "isolation"],
+  hamstrings: ["hinge", "isolation"],
+  glutes: ["hinge", "lunge", "isolation"],
+  shoulders: ["push", "isolation"],
+  biceps: ["isolation", "pull"],
+  triceps: ["isolation", "push"],
+  calves: ["isolation"],
+  core: ["core", "isolation"],
+  traps: ["isolation", "pull"],
+  forearms: ["isolation", "pull"],
+};
+
+/** Порядок вывода: крупные группы и база первыми, добивка позже */
+const FOCUS_ORDER: MuscleGroup[] = [
+  "quads",
+  "hamstrings",
+  "glutes",
+  "back",
+  "lats",
+  "chest",
+  "shoulders",
+  "triceps",
+  "biceps",
+  "traps",
+  "calves",
+  "forearms",
+  "core",
+];
+
+/** «Плечи · Бицепс», длинный список обрезаем, чтобы влез в заголовок */
+export function focusLabel(muscles: MuscleGroup[]): string {
+  const labels = muscles.map((muscle) => MUSCLE_LABELS[muscle]);
+  return labels.length > 3 ? `${labels.slice(0, 3).join(" · ")} …` : labels.join(" · ");
+}
+
+function rankedForFocus(
+  muscle: MuscleGroup,
+  exercises: Exercise[],
+  used: Set<string>,
+  history: PerformedSet[],
+  todayIso: string,
+): Exercise[] {
+  const patterns = FOCUS_PATTERNS[muscle] ?? [];
+  const pool = exercises.filter((ex) => ex.primaryMuscle === muscle && !used.has(ex.id));
+  const rank = (ex: Exercise) => {
+    const index = patterns.indexOf(ex.pattern);
+    return index === -1 ? patterns.length : index;
+  };
+  return [...pool].sort((a, b) => {
+    const byPattern = rank(a) - rank(b);
+    if (byPattern !== 0) return byPattern;
+    const byCompound = Number(b.isCompound) - Number(a.isCompound);
+    if (byCompound !== 0) return byCompound;
+    // Внутри одного уровня — то, что давно не делали: упражнения чередуются
+    return (
+      daysSinceExercise(history, b.id, todayIso) - daysSinceExercise(history, a.id, todayIso) ||
+      a.id.localeCompare(b.id)
+    );
+  });
+}
+
+/**
+ * План на те группы, которые пользователь выбрал сам.
+ *
+ * Правила:
+ * - болезненность 7+ — группу не грузим вообще (медицинская страховка);
+ * - болезненность 4–6 — группе половина подходов и RPE 7 вместо 8;
+ * - низкая готовность режет объём всем, но не блокирует выбор;
+ * - восстановление (сколько дней отдыха) — только подсказка в причине, не запрет:
+ *   выбор человека главнее ротации.
+ */
+export function buildFocusedPlan(params: {
+  focus: MuscleGroup[];
+  brief: Brief;
+  readiness: ReadinessResult;
+  history: PerformedSet[];
+  exercises: Exercise[];
+  todayIso: string;
+}): PlanOption[] {
+  const { focus, brief, readiness, history, exercises, todayIso } = params;
+  const available = new Set(exercises.map((ex) => ex.primaryMuscle));
+  const requested = FOCUS_ORDER.filter((muscle) => focus.includes(muscle) && available.has(muscle));
+  if (requested.length === 0) return [];
+
+  const blocked = requested.filter((muscle) => readiness.blockedGroups.includes(muscle));
+  const allowed = requested.filter((muscle) => !readiness.blockedGroups.includes(muscle));
+  if (allowed.length === 0) return [];
+
+  // Порядок тоже чередуем: первой идёт группа, которую давно не грузили
+  const daysFor = (muscle: MuscleGroup) =>
+    daysSinceMuscle(history, exercises, muscle, todayIso) ?? 999;
+  const ordered = [...allowed].sort(
+    (a, b) => daysFor(b) - daysFor(a) || FOCUS_ORDER.indexOf(a) - FOCUS_ORDER.indexOf(b),
+  );
+
+  const soreHalf = allowed.filter((muscle) => sorenessOf(brief.soreness, muscle) >= 4);
+  const maxItems = slotsForMinutes(brief.minutes);
+  const used = new Set<string>();
+  const items: PlanItem[] = [];
+
+  const addItem = (muscle: MuscleGroup, exercise: Exercise) => {
+    used.add(exercise.id);
+    const sore = sorenessOf(brief.soreness, muscle) >= 4;
+    items.push(
+      buildPlanItem({
+        exercise,
+        history,
+        volumeMultiplier: readiness.volumeMultiplier * (sore ? 0.5 : 1),
+        band: sore ? "low" : readiness.band,
+      }),
+    );
+  };
+
+  // Первый круг: по одному упражнению на каждую группу
+  for (const muscle of ordered) {
+    if (items.length >= maxItems) break;
+    const best = rankedForFocus(muscle, exercises, used, history, todayIso)[0];
+    if (best) addItem(muscle, best);
+  }
+
+  // Второй круг: добиваем объём изоляцией, пока есть время
+  for (const muscle of ordered) {
+    if (items.length >= maxItems) break;
+    const pool = rankedForFocus(muscle, exercises, used, history, todayIso);
+    const second = pool.find((ex) => !ex.isCompound) ?? pool[0];
+    if (second) addItem(muscle, second);
+  }
+
+  if (items.length === 0) return [];
+
+  const estimatedMin = Math.round(
+    items.reduce((sum, item) => sum + item.sets * ((item.restSec + 45) / 60), 0),
+  );
+
+  const reasonParts = [`Твой выбор: ${focusLabel(allowed)}`];
+  if (blocked.length > 0) {
+    reasonParts.push(`не трогаем — ${focusLabel(blocked).toLowerCase()}: болит сильно`);
+  }
+  if (soreHalf.length > 0) {
+    reasonParts.push(`${focusLabel(soreHalf).toLowerCase()}: болят — объём вдвое, RPE 7`);
+  }
+  if (readiness.volumeMultiplier < 1) {
+    reasonParts.push(`объём −${Math.round((1 - readiness.volumeMultiplier) * 100)} %`);
+  }
+
+  return [
+    {
+      id: `custom-${todayIso}`,
+      dayType: "custom",
+      title: focusLabel(allowed),
+      focus: allowed,
+      reason: reasonParts.join("; "),
+      items,
+      estimatedMin,
+      volumeMultiplier: readiness.volumeMultiplier,
+      bodyWeightKg: saneBodyWeightKg(brief.bodyWeightKg),
+    },
+  ];
 }

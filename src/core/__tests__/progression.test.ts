@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PerformedSet } from "../progression";
-import { nextTarget, roundToStep } from "../progression";
+import { lastPerformance, nextTarget, roundToStep } from "../progression";
 
 const set = (weight: number, reps: number, rpe: number): PerformedSet => ({
   exerciseId: "bb-bench-press",
@@ -61,5 +61,61 @@ describe("nextTarget", () => {
       lastSets: [set(20, 15, 7)],
     });
     expect(target.weight).toBe(21);
+  });
+});
+
+describe("lastPerformance", () => {
+  const on = (date: string, weight: number, reps: number): PerformedSet => ({
+    ...set(weight, reps, 8),
+    date,
+  });
+
+  it("пустая история — null", () => {
+    expect(lastPerformance([], "bb-bench-press")).toBeNull();
+  });
+
+  it("берёт самый свежий день и лучший подход в нём", () => {
+    const result = lastPerformance(
+      [
+        on("2026-10-13", 100, 10),
+        on("2026-10-20", 82.5, 5),
+        on("2026-10-20", 85, 5),
+        on("2026-10-20", 80, 5),
+      ],
+      "bb-bench-press",
+    );
+    expect(result).toEqual({ date: "2026-10-20", weight: 85, reps: 5, sets: 3 });
+  });
+
+  it("лучший подход — по тоннажу, а не по весу", () => {
+    const result = lastPerformance(
+      [on("2026-10-20", 100, 3), on("2026-10-20", 60, 12)],
+      "bb-bench-press",
+    );
+    expect(result?.weight).toBe(60);
+    expect(result?.reps).toBe(12);
+  });
+
+  it("чужие упражнения и мусорные записи не мешают", () => {
+    const result = lastPerformance(
+      [
+        { ...on("2026-10-27", 90, 5), exerciseId: "bb-squat" },
+        on("2026-10-20", Number.NaN, 8),
+        on("2026-10-20", 80, 0),
+        on("2026-10-20", -5, 8),
+        on("2026-10-20", 75, 8),
+      ],
+      "bb-bench-press",
+    );
+    expect(result).toEqual({ date: "2026-10-20", weight: 75, reps: 8, sets: 1 });
+  });
+
+  it("свой вес (0 кг) — законная запись", () => {
+    const result = lastPerformance(
+      [{ ...on("2026-10-20", 0, 12), exerciseId: "pull-up" }],
+      "pull-up",
+    );
+    expect(result?.weight).toBe(0);
+    expect(result?.reps).toBe(12);
   });
 });

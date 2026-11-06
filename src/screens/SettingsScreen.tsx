@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AppSettings } from "../types";
+import type { AppSettings, BodyMetric } from "../types";
 import { countAll, exportAll, loadSettings, saveSettings } from "../storage/db";
+import { db } from "../storage/db";
 import {
   isConfigured,
   normalizeUrl,
@@ -9,6 +10,7 @@ import {
   syncNow,
   testConnection,
 } from "../storage/sync";
+import { formatKg } from "../core/validation";
 
 type Tone = "idle" | "busy" | "ok" | "error";
 
@@ -31,13 +33,32 @@ function when(iso?: string): string | null {
 
 
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ onBack }: { onBack?: () => void } = {}) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const [status, setStatus] = useState<Status>({ tone: "idle", text: "" });
   const [confirmPull, setConfirmPull] = useState(false);
+  const [targetWeight, setTargetWeight] = useState<number | null>(null);
+  const [lastWeight, setLastWeight] = useState<BodyMetric | null>(null);
+
+  useEffect(() => {
+    db.getAll<BodyMetric>("body")
+      .then((all) => {
+        const sorted = [...all].sort((a, b) => (a.date < b.date ? -1 : 1));
+        setLastWeight(sorted[sorted.length - 1] ?? null);
+      })
+      .catch(() => setLastWeight(null));
+  }, []);
+
+  /** Сохранить целевой вес в настройках */
+  async function saveTarget() {
+    if (!settings) return;
+    const updated: AppSettings = { ...settings, targetWeightKg: targetWeight };
+    await saveSettings(updated);
+    setSettings(updated);
+  }
 
   const refreshPending = useCallback(() => {
     pendingCount()
@@ -47,7 +68,7 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     loadSettings()
-      .then(setSettings)
+      .then((s) => { setSettings(s); setTargetWeight(s.targetWeightKg ?? null); })
       .catch(() => setError("Локальная база недоступна"));
     refreshPending();
   }, [refreshPending]);
@@ -187,6 +208,11 @@ export default function SettingsScreen() {
 
   return (
     <div className="screen">
+      {onBack && (
+        <button type="button" className="linkbtn" onClick={onBack} style={{ alignSelf: "flex-start" }}>
+          ‹ Назад
+        </button>
+      )}
       <h1 className="screen__title">Настройки</h1>
 
       {error && <p className="card__text card__text--warn">{error}</p>}
@@ -292,6 +318,27 @@ export default function SettingsScreen() {
           Токен хранится только на этом телефоне. Пошаговая настройка — в{" "}
           <code>docs/sheets-setup.md</code>.
         </p>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">Вес</h2>
+        <p className="card__text">Целевой вес — линия-ориентир на графике веса тела. Ставлю, когда набираю.</p>
+        <label className="field">
+          <span className="field__label">Целевой вес, кг</span>
+          <input
+            className="input"
+            inputMode="decimal"
+            placeholder="85"
+            value={targetWeight ?? ""}
+            onChange={(e) => setTargetWeight(e.target.value ? Number(e.target.value.replace(",", ".")) : null)}
+            onBlur={() => saveTarget()}
+          />
+        </label>
+        {settings?.targetWeightKg && (
+          <p className="hint">
+            Цель: {formatKg(settings.targetWeightKg)} кг (от текущих {(lastWeight?.weightKg ?? 0).toFixed(1)})
+          </p>
+        )}
       </section>
 
       <section className="card">

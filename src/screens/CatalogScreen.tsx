@@ -18,7 +18,7 @@ export default function CatalogScreen() {
 
   return (
     <div className="screen">
-      <h1 className="screen__title">Каталог</h1>
+      <h1 className="screen__title">Упражнения</h1>
 
       <input
         className="input"

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import type { BodyMetric, MuscleGroup, SetLog, Workout } from "../types";
+import type { AppSettings, BodyMetric, MuscleGroup, RunLog, SetLog, Workout } from "../types";
 import { MUSCLE_LABELS, byId } from "../domain/catalog";
 import { EXERCISES } from "../domain/catalog";
-import { db } from "../storage/db";
+import { db, loadSettings } from "../storage/db";
 import { todayIso } from "../core/dates";
 import { formatKg } from "../core/validation";
 import {
@@ -16,11 +16,16 @@ import {
   muscleVolume,
   personalBests,
   trendOf,
+  weekStart,
   weeklySummaries,
+  weekLabel,
   type TrendKind,
   type WeekSummary,
 } from "../core/analytics";
 import { LineChart, MuscleBars, WeekBars } from "../components/Charts";
+import { HistoryView } from "./HistoryScreen";
+import { ACTIVITY_ICONS, isActivity } from "../core/weekplan";
+import { formatDuration, formatPace, runTotals } from "../core/run";
 
 const TREND_LABEL: Record<TrendKind, string> = {
   progress: "рост",
@@ -53,6 +58,7 @@ export default function ProgressScreen() {
     workouts: Workout[];
     sets: SetLog[];
     body: BodyMetric[];
+    runs: RunLog[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,16 +67,24 @@ export default function ProgressScreen() {
       db.getAll<Workout>("workouts"),
       db.getAll<SetLog>("sets"),
       db.getAll<BodyMetric>("body"),
+      db.getAll<RunLog>("runs").catch(() => [] as RunLog[]),
     ])
-      .then(([workouts, sets, body]) => setData({ workouts, sets, body }))
-      .catch(() => setError("Не удалось открыть локальную базу"));
+      .then(([workouts, sets, body, runs]) => setData({ workouts, sets, body, runs }))
+      .catch(() =>
+        setError(
+          "Не удалось открыть локальную базу. Закрой другие вкладки приложения и обнови страницу.",
+        ),
+      );
   }, []);
 
   if (error) {
     return (
       <div className="screen">
-        <h1 className="screen__title">Прогресс</h1>
+        <h1 className="screen__title">Статистика</h1>
         <p className="notice notice--error">{error}</p>
+        <button type="button" className="button" onClick={() => window.location.reload()}>
+          Обновить страницу
+        </button>
       </div>
     );
   }
@@ -78,7 +92,7 @@ export default function ProgressScreen() {
   if (!data) {
     return (
       <div className="screen">
-        <h1 className="screen__title">Прогресс</h1>
+        <h1 className="screen__title">Статистика</h1>
         <p className="card__text">Считаю…</p>
       </div>
     );
@@ -118,13 +132,51 @@ export function ProgressView({
   workouts,
   sets,
   body,
+  runs = [],
   todayIso: today,
 }: {
   workouts: Workout[];
   sets: SetLog[];
   body: BodyMetric[];
+  runs?: RunLog[];
   todayIso: string;
 }) {
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+
+  // Подтягиваем настройки один раз — цель по весу для линии-ориентира
+  useEffect(() => {
+    loadSettings().then(s => setSettings(s)).catch(() => {});
+  }, []);
+
+  const runStats = useMemo(() => runTotals(runs), [runs]);
+  const recentRuns = useMemo(
+    () => [...runs].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10),
+    [runs],
+  );
+
+  /** Дистанция кардио по неделям: группировка по понедельнику, подпись — номер недели */
+  const runWeeklyPoints = useMemo(() => {
+    const buckets = new Map<string, number>();
+    for (const run of runs) {
+      if (!Number.isFinite(run.distanceKm) || run.distanceKm <= 0) continue;
+      const wk = weekStart(run.date);
+      buckets.set(wk, (buckets.get(wk) ?? 0) + run.distanceKm);
+    }
+    return [...buckets.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(-12)
+      .map(([start, value]) => ({ label: weekLabel(start), value: Math.round(value * 10) / 10 }));
+  }, [runs]);
+
+  /** Есть ли вообще кардио с дистанцией — для решения показывать график или нет */
+  const runRunsByWeek = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const run of runs) {
+      if (!Number.isFinite(run.distanceKm) || run.distanceKm <= 0) continue;
+      map.set(weekStart(run.date), (map.get(weekStart(run.date)) ?? 0) + run.distanceKm);
+    }
+    return map;
+  }, [runs]);
   const weeks = useMemo(
     () => weeklySummaries({ sets, workouts, todayIso: today, weeks: 8 }),
     [sets, workouts, today],
@@ -233,7 +285,7 @@ export function ProgressView({
   if (workouts.length === 0) {
     return (
       <div className="screen">
-        <h1 className="screen__title">Прогресс</h1>
+        <h1 className="screen__title">Статистика</h1>
         <section className="card">
           <h2 className="card__title">Пока пусто</h2>
           <p className="card__text">
@@ -263,7 +315,7 @@ export function ProgressView({
     <div className="progress-scope">
       <div className="progress">
       <div className="progress__head">
-        <h1 className="screen__title">Прогресс</h1>
+        <h1 className="screen__title">Статистика</h1>
         {lastWorkout && (
           <p className="hint">
             Последняя тренировка: {dayMonth(lastWorkout.date)} · {lastWorkout.sets}{" "}
@@ -377,6 +429,8 @@ export function ProgressView({
               format={formatKg}
               unit="кг"
               ariaLabel="Вес тела по замерам"
+              goal={settings?.targetWeightKg ?? null}
+              goalLabel={settings?.targetWeightKg ? `цель ${settings.targetWeightKg} кг` : undefined}
             />
           ) : (
             <p className="hint">Нужно два замера: вес тела вводится в брифе перед тренировкой.</p>
@@ -405,6 +459,59 @@ export function ProgressView({
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+
+        <section className="card" id="run-card">
+          <h2 className="card__title">Кардио</h2>
+          {runStats.count === 0 ? (
+            <p className="hint">
+              Пока нет кардио. Отметь бег, плавание или велосипед в брифе — попадёт сюда.
+            </p>
+          ) : (
+            <>
+              {/* Сводка по всем видам кардио */}
+              <div className="stats">
+                <div className="stat">
+                  <span className="stat__value">{formatNumber(runStats.totalKm)}</span>
+                  <span className="stat__label">км всего</span>
+                </div>
+                {runStats.paceSecPerKm !== null && (
+                  <div className="stat">
+                    <span className="stat__value">{formatPace(runStats.paceSecPerKm)}</span>
+                    <span className="stat__label">средний темп</span>
+                  </div>
+                )}
+                <div className="stat">
+                  <span className="stat__value">{runStats.count}</span>
+                  <span className="stat__label">сеансов</span>
+                </div>
+              </div>
+
+              {/* График дистанции по неделям */}
+              {weeks.length > 0 && runRunsByWeek.size > 0 && (
+                <LineChart
+                  points={runWeeklyPoints.map((p) => ({ label: p.label, value: p.value }))}
+                  format={(v) => v.toFixed(1)}
+                  unit="км"
+                  ariaLabel="Кардио по неделям"
+                />
+              )}
+
+              {/* Последние сеансы */}
+              <ul className="datalist">
+                {recentRuns.map((run) => (
+                  <li key={run.id} className="datalist__row">
+                    <span>{weekLabel(run.date)}</span>
+                    <span className="datalist__value">
+                      {run.activity && isActivity(run.activity) ? `${ACTIVITY_ICONS[run.activity]} ` : ""}
+                      {formatNumber(run.distanceKm)} км
+                      {run.durationSec > 0 ? ` · ${formatDuration(run.durationSec)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       </div>
@@ -553,6 +660,11 @@ export function ProgressView({
       <p className="hint progress__footer">
         Все цифры считаются на этом устройстве по локальным данным.
       </p>
+
+      <section className="card" id="history-card">
+        <h2 className="card__title">Недавние тренировки</h2>
+        <HistoryView workouts={workouts} sets={sets} />
+      </section>
       </div>
     </div>
   );

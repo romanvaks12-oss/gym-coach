@@ -1,4 +1,5 @@
 import type { Brief, MuscleGroup } from "../types";
+import { MUSCLE_LABELS, MUSCLE_ORDER } from "../domain/catalog";
 
 export type ReadinessBand = "low" | "medium" | "high";
 
@@ -17,6 +18,34 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 /** Терпим к испорченным данным: NaN/строка/undefined → нейтральное значение. */
 const num = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+/**
+ * Бриф спрашивает болезненность крупными группами (ноги, руки, спина…),
+ * а план собирается по конкретным мышцам. Здесь — как крупная группа
+ * раскладывается по мелким: «болят ноги» одинаково относится к квадрицепсу,
+ * бицепсу бедра, ягодицам и икрам.
+ */
+export const SORE_GROUP_OF: Record<MuscleGroup, MuscleGroup> = {
+  quads: "quads",
+  hamstrings: "quads",
+  glutes: "quads",
+  calves: "quads",
+  chest: "chest",
+  back: "back",
+  lats: "back",
+  traps: "back",
+  shoulders: "shoulders",
+  biceps: "biceps",
+  triceps: "triceps",
+  forearms: "biceps",
+  core: "core",
+};
+
+/** Болезненность конкретной мышцы с оглядкой на крупную группу из брифа */
+export function sorenessOf(soreness: Brief["soreness"], muscle: MuscleGroup): number {
+  const value = soreness?.[SORE_GROUP_OF[muscle]];
+  return typeof value === "number" && Number.isFinite(value) ? clamp(value, 0, 10) : 0;
+}
 
 export function averageSoreness(soreness: Brief["soreness"]): number {
   const values = Object.values(soreness).filter(
@@ -42,9 +71,8 @@ export function computeReadiness(brief: Brief): ReadinessResult {
   const band: ReadinessBand = score < 40 ? "low" : score <= 70 ? "medium" : "high";
   const volumeMultiplier = band === "low" ? 0.6 : band === "medium" ? 0.8 : 1;
 
-  const blockedGroups = (Object.entries(brief.soreness) as [MuscleGroup, number][])
-    .filter(([, value]) => Number.isFinite(value) && value >= 7)
-    .map(([muscle]) => muscle);
+  // Болезненность 7+ исключает группу; 4–6 — нагрузку режем, но не убираем.
+  const blockedGroups = MUSCLE_ORDER.filter((muscle) => sorenessOf(brief.soreness, muscle) >= 7);
 
   const flags: string[] = [];
   if (brief.painNote && brief.painNote.trim().length > 0) {
@@ -53,7 +81,9 @@ export function computeReadiness(brief: Brief): ReadinessResult {
   if (sleep <= 2) flags.push("Мало сна — тяжёлые подходы сегодня не в приоритете");
   if (energy <= 2) flags.push("Низкая энергия — объём урезан");
   if (blockedGroups.length > 0) {
-    flags.push(`Не грузим сегодня: ${blockedGroups.join(", ")}`);
+    flags.push(
+      `Не грузим сегодня: ${blockedGroups.map((m) => MUSCLE_LABELS[m].toLowerCase()).join(", ")}`,
+    );
   }
 
   return { score, band, volumeMultiplier, blockedGroups, flags };

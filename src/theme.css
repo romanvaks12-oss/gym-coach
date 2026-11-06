@@ -1,0 +1,792 @@
+/* ------------------------------------------------------------------
+   Оформление в духе openGym: шапка с приветствием, карточки, неделя
+   точками, строка «сегодня» с мини-силуэтом. Цвета и силуэт — наши.
+   Подключается после styles.css и мягко перекрывает старые правила.
+   ------------------------------------------------------------------ */
+
+:root {
+  /* типографика: одна шкала на всё приложение */
+  --fs-title1: 28px;
+  --fs-title2: 22px;
+  --fs-headline: 17px;
+  --fs-subhead: 15px;
+  --fs-callout: 14px;
+  --fs-footnote: 13px;
+  --fs-caption: 12px;
+
+  --surface-2: #20242d;
+  --surface-3: #272c36;
+  --label-2: #b6bdc9;
+  --radius-card: 18px;
+  --radius-row: 16px;
+  --green: #7dd3a0;
+  --orange: #f0a868;
+  --blue: #8ab4f8;
+}
+
+body {
+  background: radial-gradient(120% 60% at 50% 0%, #171b22 0%, var(--bg) 60%) no-repeat;
+}
+
+.app {
+  max-width: 520px;
+}
+
+/* ---------- шапка ---------- */
+
+.hdr {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px 10px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.hdr h1 {
+  margin: 0;
+  font-size: var(--fs-title1);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.1;
+}
+
+.hdr .sub {
+  margin-top: 2px;
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+  text-transform: capitalize;
+}
+
+.hdr .iconbtn {
+  margin-inline-start: auto;
+}
+
+.iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.iconbtn:active {
+  background: var(--surface-3);
+}
+
+/* ---------- карточки ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+
+.card__title {
+  font-size: var(--fs-headline);
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
+.screen {
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.screen__title {
+  font-size: var(--fs-title2);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+/* ---------- неделя точками ---------- */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.wday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 0 3px;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.wday .lbl {
+  font-size: 10px;
+  text-transform: lowercase;
+  opacity: 0.75;
+}
+
+.wday .num {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wday.today {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.wday.today .num {
+  color: var(--accent);
+}
+
+.wday .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.wday .dot.plan {
+  background: var(--text-dim);
+}
+
+.wday .dot.done {
+  background: var(--green);
+}
+
+/* ---------- строка «сегодня» ---------- */
+
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-row);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.today-row:active {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.lrow-i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.lrow-i--idle {
+  background: var(--surface-3);
+  color: var(--text-dim);
+}
+
+.today-row .lbl2 {
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.today-row .ttl {
+  font-size: var(--fs-headline);
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
+}
+
+.today-row .ss {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+.tag {
+  margin-inline-start: auto;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-3);
+  color: var(--label-2);
+}
+
+.tag--acc {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+.tag--green {
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  color: var(--green);
+}
+
+.tag--orange {
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  color: var(--orange);
+}
+
+/* мини-силуэт в строке «сегодня» */
+.mini-map {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 46px;
+  overflow: hidden;
+}
+
+.mini-map svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- кнопки и чипсы ---------- */
+
+.button {
+  border-radius: 13px;
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  padding: 13px 16px;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: #0e1410;
+}
+
+.button--primary:active {
+  filter: brightness(0.94);
+}
+
+.chip {
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-size: var(--fs-footnote);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+}
+
+.chip--active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+.chips {
+  gap: 8px;
+}
+
+/* ---------- нижняя навигация ---------- */
+
+.tabbar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.tab__icon {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.tab--active {
+  color: var(--accent);
+}
+
+/* ---------- лист выбора (шторка снизу) ---------- */
+
+.bottomsheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  animation: fade-in 0.15s ease-out;
+}
+
+.bottomsheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 82dvh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 24px 24px 0 0;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.45);
+  animation: sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ручка, как в мобильных шитах */
+.bottomsheet::before {
+  content: "";
+  align-self: center;
+  width: 38px;
+  height: 4px;
+  margin: 2px 0 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.bottomsheet__title {
+  margin: 0 0 4px;
+  padding: 0 2px;
+  font-size: var(--fs-headline);
+  font-weight: 650;
+}
+
+.bottomsheet__option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: var(--fs-subhead);
+  cursor: pointer;
+}
+
+.bottomsheet__option:active {
+  background: var(--surface-3);
+}
+
+.bottomsheet__option--active {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- прочее ---------- */
+
+.stats {
+  gap: 10px;
+}
+
+.stat__value {
+  font-size: var(--fs-title2);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.stat__label {
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+}
+
+.plan__table {
+  font-size: var(--fs-footnote);
+}
+
+.plan__table th {
+  color: var(--text-dim);
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+}
+
+.field__label {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+}
+
+.input {
+  border-radius: 12px;
+  padding: 12px 13px;
+  font-size: var(--fs-subhead);
+}
+
+.hint {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+}
+
+/* ---------- экран тренировки ---------- */
+
+.runner__progress {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+
+.runner__progress .seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.runner__progress .seg--done {
+  background: var(--accent);
+}
+
+.runner__progress .seg--live {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.runner .input {
+  font-size: 24px;
+  font-weight: 650;
+  text-align: center;
+  padding: 14px;
+  letter-spacing: -0.3px;
+}
+
+.runner .field__label {
+  text-align: center;
+}
+
+.runner__goal {
+  font-size: var(--fs-headline);
+  font-weight: 650;
+}
+
+.rest__time {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.card--rest {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* ---------- нижнее меню с кнопкой «Начать» ---------- */
+
+.tabbar--five {
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  align-items: center;
+}
+
+.tab-start {
+  width: 54px;
+  height: 54px;
+  margin: -20px auto 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0e1410;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent);
+  cursor: pointer;
+}
+
+.tab-start:active {
+  filter: brightness(0.95);
+}
+
+/* ---------- вкладка «План» ---------- */
+
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-row--today {
+  outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.plan-row__day {
+  width: 22px;
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+}
+
+.plan-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plan-row__title {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+}
+
+.plan-row__sub {
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+}
+
+.plan-row__chev {
+  margin-inline-start: auto;
+  color: var(--text-dim);
+}
+
+/* ---------- быстрое взвешивание ---------- */
+
+.weigh__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 6px 0;
+}
+
+.weigh__value {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weigh__round {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+/* ---------- RIR и список записанных подходов ---------- */
+
+.chip--rir {
+  min-width: 46px;
+  height: 42px;
+  border-radius: 999px;
+  font-size: var(--fs-subhead);
+  font-weight: 650;
+  justify-content: center;
+}
+
+.setlist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setlist__row {
+  display: grid;
+  grid-template-columns: 24px 1fr 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.setlist__num {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+}
+
+.setlist__val {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+}
+
+.setlist__rir {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+}
+
+.setlist__row--missed {
+  background: color-mix(in srgb, var(--orange) 14%, var(--surface-2));
+  outline: 1px solid color-mix(in srgb, var(--orange) 45%, transparent);
+}
+
+.setlist__row--editing {
+  outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ---------- остальные вкладки: те же поверхности и радиусы ---------- */
+
+.exercise {
+  border-radius: var(--radius-row);
+  border-color: color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.exercise__thumb {
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.exercise__name {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.exercise__meta {
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+}
+
+.stat {
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: var(--radius-row);
+  padding: 13px;
+}
+
+.stat--button {
+  border-radius: var(--radius-row);
+}
+
+.history__header {
+  padding: 14px;
+  border-radius: var(--radius-row);
+}
+
+.history__date {
+  font-size: var(--fs-subhead);
+  font-weight: 650;
+}
+
+.history__meta {
+  color: var(--text-dim);
+  font-size: var(--fs-caption);
+}
+
+.history__setrow {
+  font-variant-numeric: tabular-nums;
+}
+
+.history__body {
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.prlist__row {
+  border-radius: 13px;
+}
+
+.wtable table,
+.wtable {
+  border-radius: var(--radius-row);
+  overflow: hidden;
+}
+
+.badge {
+  border-radius: 999px;
+  font-size: 11px;
+  padding: 3px 9px;
+}
+
+.notice {
+  border-radius: 14px;
+  font-size: var(--fs-footnote);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.datalist__row {
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+
+.trendrow {
+  border-radius: var(--radius-row);
+}
+
+.card--muted {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+input,
+.input,
+.range {
+  accent-color: var(--accent);
+}

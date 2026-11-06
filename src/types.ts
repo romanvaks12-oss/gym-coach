@@ -63,6 +63,10 @@ export interface Brief {
   painNote?: string;
   /** Вес тела на сегодня, кг — нужен для подтягиваний и отжиманий */
   bodyWeightKg?: number;
+  /** Что тренируем сегодня: если пусто — движок выбирает сам по восстановлению */
+  focus?: MuscleGroup[];
+  /** Пробежка, заплыв или велосипед за сегодня */
+  cardio?: { activity: ActivityType; distanceKm: number; durationSec: number };
 }
 
 export interface Workout {
@@ -99,6 +103,20 @@ export interface BodyMetric {
   pendingSync?: boolean;
 }
 
+/** Кардио вне зала: бег, плавание, велосипед */
+export type ActivityType = "run" | "swim" | "bike";
+
+/** Пробежка/заплыв/велосипед: дистанция и время (у плавания время не считаем) */
+export interface RunLog {
+  id: string;
+  date: string;
+  activity?: ActivityType;
+  distanceKm: number;
+  durationSec: number;
+  createdAt: string;
+  pendingSync?: boolean;
+}
+
 export interface ActiveSession {
   workoutId: string;
   planId: string;
@@ -115,10 +133,13 @@ export interface AppSettings {
   syncToken: string;
   lastSync?: string;
   schemaVersion: number;
+  /** Целевой вес тела, кг: линия-ориентир на графике веса (для набора) */
+  targetWeightKg?: number | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   syncUrl: "",
   syncToken: "",
   schemaVersion: 1,
+  targetWeightKg: undefined,
 };

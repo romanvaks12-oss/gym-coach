@@ -3,17 +3,19 @@ import {
   WEEKDAY_SHORT,
   isoWeekday,
   plannedWorkouts,
-  type PlannedDay,
   type WeekPlan,
 } from "../core/weekplan";
 
-const OPTIONS: PlannedDay[] = ["full", "upper", "lower", "rest"];
+const OPTIONS = ["chest", "back", "legs", "run", "swim", "bike", "rest"] as const;
 
-/** Короткие подписи: на 390 px четыре кнопки в строке должны влезать */
-const SHORT: Record<PlannedDay, string> = {
-  full: "Всё",
-  upper: "Верх",
-  lower: "Низ",
+/** Короткие подписи: на 390 px семь кнопок должны влезать */
+const SHORT: Record<(typeof OPTIONS)[number], string> = {
+  chest: "🏋️ Гр",
+  back: "🏋️ Сп",
+  legs: "🏋️ Нг",
+  run: "🏃 Бег",
+  swim: "🏊 Плав",
+  bike: "🚴 Вел",
   rest: "—",
 };
 

@@ -44,7 +44,7 @@ const plans = buildPlans({
   ],
   exercises: EXERCISES,
   todayIso: TODAY,
-  lastDayType: "upper",
+  lastDayType: "chest",
 });
 
 /** Демо-история за 8 недель: рост весов, пропуск недели, вес тела вверх. */

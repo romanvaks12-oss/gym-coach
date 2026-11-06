@@ -7,31 +7,59 @@
  */
 import type { DayType } from "./plan";
 import { DAY_TYPE_LABELS } from "./plan";
+import type { ActivityType } from "../types";
 
-export type PlannedDay = DayType | "rest";
+/** В плане может стоять тренировка по группе, кардио или отдых */
+export type PlannedDay = DayType | "rest" | ActivityType;
 
 /** Ключи 1..7 (пн..вс) — так же, как ISO-день недели */
 export type WeekPlan = Record<number, PlannedDay>;
 
 export const WEEKDAY_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] as const;
 
+export const ACTIVITY_LABELS: Record<ActivityType, string> = {
+  run: "Бег",
+  swim: "Плавание",
+  bike: "Велосипед",
+};
+
+/** Иконки кардио — ими помечаем дни в плане */
+export const ACTIVITY_ICONS: Record<ActivityType, string> = {
+  run: "🏃",
+  swim: "🏊",
+  bike: "🚴",
+};
+
 export const PLANNED_DAY_LABELS: Record<PlannedDay, string> = {
   ...DAY_TYPE_LABELS,
   rest: "Отдых",
+  ...ACTIVITY_LABELS,
 };
 
-/** Заготовка для тех, кто ещё не открывал планировщик: три тренировки в неделю */
+/** День — кардио, а не зал */
+export function isActivity(day: PlannedDay): day is ActivityType {
+  return day === "run" || day === "swim" || day === "bike";
+}
+
+/** Заготовка: вторник — грудь и руки, четверг — спина и плечи, суббота — ноги */
 export const DEFAULT_WEEK_PLAN: WeekPlan = {
-  1: "upper",
-  2: "rest",
-  3: "lower",
-  4: "rest",
-  5: "full",
-  6: "rest",
+  1: "rest",
+  2: "chest",
+  3: "rest",
+  4: "back",
+  5: "rest",
+  6: "legs",
   7: "rest",
 };
 
-const VALID: PlannedDay[] = ["full", "upper", "lower", "rest"];
+const VALID: PlannedDay[] = ["chest", "back", "legs", "rest", "run", "swim", "bike"];
+
+/** Старые сохранённые планы: верх/низ/всё тело → новые дни */
+const LEGACY_DAYS: Record<string, PlannedDay> = {
+  upper: "chest",
+  lower: "legs",
+  full: "back",
+};
 
 function isPlannedDay(value: unknown): value is PlannedDay {
   return typeof value === "string" && (VALID as string[]).includes(value);
@@ -44,7 +72,9 @@ export function normalizeWeekPlan(raw: unknown): WeekPlan {
   const source = raw as Record<string, unknown>;
   for (let day = 1; day <= 7; day += 1) {
     const value = source[String(day)];
-    out[day] = isPlannedDay(value) ? value : "rest";
+    if (isPlannedDay(value)) out[day] = value;
+    else if (typeof value === "string" && LEGACY_DAYS[value]) out[day] = LEGACY_DAYS[value];
+    else out[day] = "rest";
   }
   return out;
 }
@@ -75,7 +105,7 @@ function addDays(dateIso: string, days: number): string {
 export function nextTrainingDay(
   plan: WeekPlan,
   dateIso: string,
-): { dateIso: string; dayType: DayType; inDays: number } | null {
+): { dateIso: string; dayType: PlannedDay; inDays: number } | null {
   for (let offset = 0; offset < 7; offset += 1) {
     const date = addDays(dateIso, offset);
     const planned = plannedDayFor(plan, date);

@@ -41,7 +41,13 @@ describe("computeReadiness", () => {
 
   it("болезненность 7 блокирует группу, 6 — нет", () => {
     const result = computeReadiness(brief({ soreness: { quads: 7, back: 6 } }));
-    expect(result.blockedGroups).toEqual(["quads"]);
+    // «Ноги» в брифе — это квадрицепс, бицепс бедра, ягодицы и икры
+    expect(result.blockedGroups).toEqual(["quads", "hamstrings", "glutes", "calves"]);
+  });
+
+  it("средняя болезненность 4–6 не блокирует, но и не игнорируется", () => {
+    const result = computeReadiness(brief({ soreness: { chest: 5 } }));
+    expect(result.blockedGroups).toEqual([]);
   });
 
   it("средний день режет объём до 0,8", () => {

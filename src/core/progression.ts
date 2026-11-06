@@ -154,19 +154,27 @@ export function nextTarget(params: {
   };
 }
 
-/** Разминочные подходы: только для упражнений со свободным весом */
-export function warmupSets(params: {
-  workWeight: number | null;
-  measure?: Measure;
-  usesBodyweight?: boolean;
-}): { percent: number; weight: number; reps: number }[] {
-  const { workWeight, measure, usesBodyweight } = params;
-  if (workWeight === null || workWeight <= 0 || usesBodyweight || measure === "time") return [];
-  if (workWeight < 20) return [{ percent: 50, weight: roundToStep(workWeight * 0.5, 2.5), reps: 8 }];
-  return [
-    { percent: 40, weight: roundToStep(workWeight * 0.4, 2.5), reps: 8 },
-    { percent: 60, weight: roundToStep(workWeight * 0.6, 2.5), reps: 5 },
-    { percent: 80, weight: roundToStep(workWeight * 0.8, 2.5), reps: 3 },
-  ];
+/**
+ * Последняя тренировка упражнения: дата, лучший подход и число подходов.
+ * Нужно для подсказки «в прошлый раз» и для подстановки веса, когда план его не знает.
+ */
+export function lastPerformance(
+  history: PerformedSet[],
+  exerciseId: string,
+): { date: string; weight: number; reps: number; sets: number } | null {
+  const own = history.filter(
+    (h) =>
+      h.exerciseId === exerciseId &&
+      Number.isFinite(h.weight) &&
+      h.weight >= 0 &&
+      Number.isFinite(h.reps) &&
+      h.reps > 0,
+  );
+  if (own.length === 0) return null;
+
+  const date = own.reduce((acc, set) => (set.date > acc ? set.date : acc), own[0].date);
+  const sets = own.filter((set) => set.date === date);
+  const top = sets.reduce((a, b) => (b.weight * b.reps > a.weight * a.reps ? b : a));
+  return { date, weight: top.weight, reps: top.reps, sets: sets.length };
 }
 

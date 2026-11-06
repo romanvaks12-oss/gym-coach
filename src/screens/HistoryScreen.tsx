@@ -11,9 +11,10 @@ function formatTime(iso: string): string {
 }
 
 function planLabel(planId?: string): string {
-  if (planId?.includes("upper")) return "Верх";
-  if (planId?.includes("lower")) return "Низ";
-  if (planId?.includes("full")) return "Всё тело";
+  if (planId?.includes("custom")) return "Свой набор";
+  if (planId?.includes("chest")) return "Грудь и руки";
+  if (planId?.includes("back")) return "Спина и плечи";
+  if (planId?.includes("legs")) return "Ноги";
   return "Тренировка";
 }
 

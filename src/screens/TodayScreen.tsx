@@ -1,15 +1,34 @@
 import { useEffect, useState } from "react";
-import type { ActiveSession, Brief, SetLog, Workout } from "../types";
+import type { ActiveSession, BodyMetric, Brief, MuscleGroup, RunLog, SetLog, Workout } from "../types";
 import { EXERCISES } from "../domain/catalog";
-import { buildPlans, type PlanOption } from "../core/plan";
+import {
+  buildFocusedPlan,
+  buildPlans,
+  DAY_TYPE_LABELS,
+  type DayType,
+  type PlanOption,
+} from "../core/plan";
 import { computeReadiness, type ReadinessResult } from "../core/readiness";
 import { nowIso, todayIso } from "../core/dates";
 import { clearActiveSession, db, loadActiveSession, loadSettings, saveActiveSession } from "../storage/db";
 import { isConfigured, syncNow } from "../storage/sync";
 import { loadHistory, loadLastDay, saveLastDay } from "../storage/history";
 import { loadWeekPlan, saveWeekPlan } from "../storage/weekplan";
-import { DEFAULT_WEEK_PLAN, plannedDayFor, type WeekPlan } from "../core/weekplan";
-import WeekPlanner from "../components/WeekPlanner";
+import {
+  DEFAULT_WEEK_PLAN,
+  WEEKDAY_SHORT,
+  isActivity,
+  isoWeekday,
+  plannedDayFor,
+  ACTIVITY_ICONS,
+  ACTIVITY_LABELS,
+  type WeekPlan,
+} from "../core/weekplan";
+import MuscleMap from "../components/MuscleMap";
+import DayPicker from "../components/DayPicker";
+import WeighInSheet from "../components/WeighInSheet";
+import { LineChart } from "../components/Charts";
+import { streakWeeks } from "../core/streak";
 import BriefForm from "./BriefForm";
 import PlanPicker from "./PlanPicker";
 import WorkoutRunner from "./WorkoutRunner";
@@ -31,23 +50,122 @@ type Step =
       sets: number;
       minutes: number;
       exerciseCount: number;
+      /** Какие мышцы качали — для карты на итоговом экране */
+      muscles: { primary: MuscleGroup; secondary: MuscleGroup[] } | null;
     };
 
-export default function TodayScreen() {
+/** Какие мышцы подсветить на мини-силуэте для типа дня */
+const DAY_MUSCLES: Record<DayType, { primary: MuscleGroup; secondary: MuscleGroup[] }> = {
+  chest: { primary: "chest", secondary: ["triceps", "biceps"] },
+  back: { primary: "back", secondary: ["lats", "shoulders"] },
+  legs: { primary: "quads", secondary: ["glutes", "hamstrings"] },
+  custom: { primary: "shoulders", secondary: ["biceps"] },
+};
+
+/** Подпись типа дня в истории: по идентификатору плана */
+function planLabel(planId?: string): string {
+  if (planId?.includes("custom")) return "Свой набор";
+  if (planId?.includes("chest")) return "Грудь и руки";
+  if (planId?.includes("back")) return "Спина и плечи";
+  if (planId?.includes("legs")) return "Ноги";
+  return "Тренировка";
+}
+
+function shortDate(iso: string): string {
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+}
+
+/** «1 неделя», «2 недели», «5 недель» */
+function weekWord(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "неделя";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "недели";
+  return "недель";
+}
+
+function addDaysIso(dateIso: string, days: number): string {
+  const date = new Date(`${dateIso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return dateIso;
+  date.setDate(date.getDate() + days);
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export default function TodayScreen({ startRequest = 0 }: { startRequest?: number }) {
   const [step, setStep] = useState<Step>({ kind: "brief" });
   const [busy, setBusy] = useState(false);
   const [sync, setSync] = useState<SyncNote>({ kind: "idle" });
   const [active, setActive] = useState<ActiveSession | null>(null);
   const [week, setWeek] = useState<WeekPlan>(DEFAULT_WEEK_PLAN);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [weighOpen, setWeighOpen] = useState(false);
+  /** Честная ошибка вместо вечного «Считаю план…» */
+  const [planError, setPlanError] = useState<string | null>(null);
+  /** День, для которого открыт выбор тренировки */
+  const [dayPick, setDayPick] = useState<number | null>(null);
+  /** Даты, когда тренировка уже была — для точек в полосе недели */
+  const [doneDates, setDoneDates] = useState<Set<string>>(new Set());
+  /** Последняя тренировка и последний вес — карточки-сводка на главной */
+  const [lastWorkout, setLastWorkout] = useState<Workout | null>(null);
+  const [lastWeight, setLastWeight] = useState<BodyMetric | null>(null);
+  /** Точки графика веса — последние 30 замеров */
+  const [bodyPoints, setBodyPoints] = useState<{ label: string; value: number }[]>([]);
 
   useEffect(() => {
     loadActiveSession().then(setActive).catch(() => setActive(null));
     loadWeekPlan().then(setWeek).catch(() => setWeek(DEFAULT_WEEK_PLAN));
+    db.getAll<Workout>("workouts")
+      .then((all) => {
+        setDoneDates(new Set(all.map((w) => w.date)));
+        const latest = [...all].sort((a, b) => (a.date < b.date ? 1 : -1))[0] ?? null;
+        setLastWorkout(latest);
+      })
+      .catch(() => setDoneDates(new Set()));
+    db.getAll<BodyMetric>("body")
+      .then((all) => {
+        const sorted = [...all].sort((a, b) => (a.date < b.date ? -1 : 1));
+        setLastWeight(sorted[sorted.length - 1] ?? null);
+        setBodyPoints(
+          sorted.slice(-30).map((metric) => ({
+            label: shortDate(metric.date),
+            value: metric.weightKg,
+          })),
+        );
+      })
+      .catch(() => {
+        setLastWeight(null);
+        setBodyPoints([]);
+      });
   }, []);
 
   function updateWeek(next: WeekPlan) {
     setWeek(next);
     void saveWeekPlan(next);
+  }
+
+  /** Кнопка «Начать» по центру нижнего меню: открыть бриф (или продолжить сессию) */
+  useEffect(() => {
+    if (startRequest > 0) setBriefOpen(true);
+  }, [startRequest]);
+
+  /** Быстрое взвешивание: точка на сегодня, сразу в локальную базу и в очередь синка */
+  async function saveWeighIn(kg: number) {
+    const timestamp = nowIso();
+    const metric: BodyMetric = {
+      id: `${todayIso()}-weight`,
+      date: todayIso(),
+      weightKg: kg,
+      createdAt: timestamp,
+      pendingSync: true,
+    };
+    await db.put("body", metric);
+    setLastWeight(metric);
+    setWeighOpen(false);
+    void trySync();
   }
 
   /** Тихий синк после тренировки: никогда не блокирует сводку и не мешает сохранить данные. */
@@ -69,21 +187,58 @@ export default function TodayScreen() {
 
   async function onBrief(brief: Brief) {
     setBusy(true);
-    const today = todayIso();
-    const readiness = computeReadiness(brief);
-    const [history, lastDay] = await Promise.all([loadHistory(), loadLastDay(today)]);
-    const planned = plannedDayFor(week, today);
-    const plans = buildPlans({
-      brief,
-      readiness,
-      history,
-      exercises: EXERCISES,
-      todayIso: today,
-      lastDayType: lastDay?.dayType ?? null,
-      preferredDayType: planned === "rest" ? null : planned,
-    });
-    setBusy(false);
-    setStep({ kind: "plans", plans, readiness, brief });
+    setPlanError(null);
+    try {
+      const today = todayIso();
+      const readiness = computeReadiness(brief);
+      const [history, lastDay] = await Promise.all([loadHistory(), loadLastDay(today)]);
+      const planned = plannedDayFor(week, today);
+      // Выбрал мышцы сам — собираем ровно под них; иначе движок решает по восстановлению
+      const plans =
+        brief.focus && brief.focus.length > 0
+          ? buildFocusedPlan({
+              focus: brief.focus,
+              brief,
+              readiness,
+              history,
+              exercises: EXERCISES,
+              todayIso: today,
+            })
+          : buildPlans({
+              brief,
+              readiness,
+              history,
+              exercises: EXERCISES,
+              todayIso: today,
+              lastDayType: lastDay?.dayType ?? null,
+              preferredDayType: isActivity(planned) ? null : planned === "rest" ? null : planned,
+            });
+
+      // Кардио за сегодня — отдельная запись (включая плавание без времени).
+      if (brief.cardio) {
+        try {
+          const run: RunLog = {
+            id: crypto.randomUUID(),
+            date: today,
+            activity: brief.cardio.activity,
+            distanceKm: brief.cardio.distanceKm,
+            durationSec: brief.cardio.durationSec,
+            createdAt: nowIso(),
+            pendingSync: true,
+          };
+          await db.put("runs", run);
+          void trySync();
+        } catch {
+          setPlanError("Кардио сохранить не удалось — обнови страницу и попробуй снова.");
+        }
+      }
+
+      setStep({ kind: "plans", plans, readiness, brief });
+    } catch {
+      setPlanError("Не удалось собрать план. Обнови страницу и попробуй ещё раз.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function onPick(plan: PlanOption, readiness: number) {
@@ -149,6 +304,7 @@ export default function TodayScreen() {
     };
 
     await db.put("workouts", workout);
+    setDoneDates((prev) => new Set(prev).add(workout.date));
     for (const log of logs) {
       await db.put("sets", log);
     }
@@ -166,12 +322,25 @@ export default function TodayScreen() {
     setActive(null);
 
     const tonnage = logs.reduce((sum, l) => sum + l.weight * l.reps, 0);
+
+    // Куда ушёл объём: считаем рабочие подходы по основной мышце упражнения
+    const perMuscle = new Map<MuscleGroup, number>();
+    for (const log of logs) {
+      const exercise = EXERCISES.find((e) => e.id === log.exerciseId);
+      if (!exercise) continue;
+      perMuscle.set(exercise.primaryMuscle, (perMuscle.get(exercise.primaryMuscle) ?? 0) + 1);
+    }
+    const ranked = [...perMuscle.entries()].sort((a, b) => b[1] - a[1]).map(([muscle]) => muscle);
+    const muscles =
+      ranked.length > 0 ? { primary: ranked[0], secondary: ranked.slice(1, 4) } : null;
+
     setStep({
       kind: "done",
       tonnage,
       sets: logs.length,
       minutes: durationMin,
       exerciseCount: new Set(logs.map((l) => l.exerciseId)).size,
+      muscles,
     });
     void trySync();
   }
@@ -185,32 +354,215 @@ export default function TodayScreen() {
   }
 
   if (step.kind === "brief") {
+    const today = todayIso();
+    const todayWeekday = isoWeekday(today);
+    const mondayOffset = todayWeekday - 1;
+    const planned = plannedDayFor(week, today);
+    const streak = streakWeeks([...doneDates], today);
+    const muscles = planned === "rest" ? null : isActivity(planned) ? null : DAY_MUSCLES[planned];
+    const todayTitle = planned === "rest"
+      ? "Отдых"
+      : isActivity(planned)
+        ? `${ACTIVITY_ICONS[planned]} ${ACTIVITY_LABELS[planned]}`
+        : DAY_TYPE_LABELS[planned];
+    const todayHint =
+      planned === "rest"
+        ? "По недельному плану отдых — но если есть силы, соберём тренировку"
+        : isActivity(planned)
+          ? `Кардио по плану: ${ACTIVITY_LABELS[planned]}`
+          : "Соберём план: сон, болезненность, время";
+
     return (
       <>
         {active && (
           <div className="screen">
-            <h1 className="screen__title">Сегодня</h1>
-            <section className="card card--rest">
-              <h2 className="card__title">Тренировка в процессе</h2>
-              <p className="card__text">
-                Начата в {new Date(active.startedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
-              </p>
-              <button type="button" className="button" onClick={resumeActive}>
-                Продолжить тренировку
-              </button>
-              <button type="button" className="button button--ghost" onClick={() => void cancelActive()}>
+            <section className="card">
+              <div className="today-row" onClick={resumeActive} role="button" tabIndex={0}>
+                <span className="lrow-i">▶</span>
+                <div>
+                  <div className="lbl2">Тренировка в процессе</div>
+                  <div className="ttl">{active.plan.title}</div>
+                  <div className="ss">
+                    Начата в{" "}
+                    {new Date(active.startedAt).toLocaleTimeString("ru-RU", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                </div>
+                <span className="tag tag--orange">Продолжить</span>
+              </div>
+              <button
+                type="button"
+                className="button button--ghost"
+                style={{ width: "100%", marginTop: 10 }}
+                onClick={() => void cancelActive()}
+              >
                 Отменить тренировку
               </button>
             </section>
           </div>
         )}
+
         {!active && (
-          <>
-            <BriefForm onDone={onBrief} />
-            <div className="screen">
-              <WeekPlanner plan={week} todayIso={todayIso()} onChange={updateWeek} />
-            </div>
-          </>
+          <div className="screen">
+            {planError && <p className="notice notice--error">{planError}</p>}
+            <section className="card">
+              <div className="week">
+                {WEEKDAY_SHORT.map((label, i) => {
+                  const date = addDaysIso(today, i - mondayOffset);
+                  const day = i + 1;
+                  const isToday = day === todayWeekday;
+                  const plannedDay = week[day] ?? "rest";
+                  const dot = doneDates.has(date)
+                    ? "dot done"
+                    : plannedDay !== "rest"
+                      ? "dot plan"
+                      : "dot";
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      className={isToday ? "wday today" : "wday"}
+                      onClick={() => setDayPick(day)}
+                      aria-label={`${label}: ${
+                        plannedDay === "rest" ? "Отдых"
+                          : isActivity(plannedDay)
+                            ? `${ACTIVITY_ICONS[plannedDay]} ${ACTIVITY_LABELS[plannedDay]}`
+                            : DAY_TYPE_LABELS[plannedDay as keyof typeof DAY_TYPE_LABELS]
+                      }`}
+                    >
+                      <span className="lbl">{label}</span>
+                      <span className="num">{Number(date.slice(8, 10))}</span>
+                      <span className={dot} />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                className="today-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => setBriefOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setBriefOpen(true);
+                }}
+              >
+                <span className={planned === "rest" ? "lrow-i lrow-i--idle" : "lrow-i"}>
+                  {planned === "rest" ? "☾" : "▸"}
+                </span>
+                <div>
+                  <div className="lbl2">Сегодня</div>
+                  <div className="ttl">{todayTitle}</div>
+                  <div className="ss">{todayHint}</div>
+                </div>
+                {muscles && (
+                  <MuscleMap compact primary={muscles.primary} secondary={muscles.secondary} />
+                )}
+                <span className="tag tag--acc">План</span>
+              </div>
+
+              <button
+                type="button"
+                className="button button--primary"
+                style={{ width: "100%", marginTop: 12 }}
+                onClick={() => setBriefOpen(true)}
+              >
+                Собрать план на сегодня
+              </button>
+            </section>
+
+            {lastWorkout && (
+              <section className="card">
+                <div className="today-row" style={{ marginTop: 0 }}>
+                  <span className="lrow-i lrow-i--idle">✓</span>
+                  <div>
+                    <div className="lbl2">Последняя тренировка</div>
+                    <div className="ttl">{planLabel(lastWorkout.planId)}</div>
+                    <div className="ss">
+                      {shortDate(lastWorkout.date)} · {lastWorkout.durationMin} мин
+                    </div>
+                  </div>
+                  <span className="tag tag--green">Записана</span>
+                </div>
+              </section>
+            )}
+
+            <section className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className="hint">Вес тела</span>
+                <button type="button" className="linkbtn" onClick={() => setWeighOpen(true)}>
+                  ＋ Взвеситься
+                </button>
+              </div>
+              {lastWeight ? (
+                <>
+                  <div className="stat__value" style={{ fontSize: 30, marginTop: 4 }}>
+                    {lastWeight.weightKg} <span className="hint">кг</span>
+                  </div>
+                  <div className="hint">{shortDate(lastWeight.date)}</div>
+                  {bodyPoints.length >= 2 && (
+                    <div className="chart" style={{ marginTop: 8 }}>
+                      <LineChart
+                        points={bodyPoints}
+                        format={(value) => value.toFixed(1)}
+                        unit="кг"
+                        ariaLabel="Вес тела по замерам"
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="hint" style={{ marginTop: 6 }}>
+                  Пока нет замеров — нажми «Взвеситься».
+                </div>
+              )}
+            </section>
+
+            <section className="card">
+              <div className="today-row" style={{ marginTop: 0 }}>
+                <span className="lrow-i">🔥</span>
+                <div>
+                  <div className="lbl2">Серия</div>
+                  <div className="ttl">
+                    {streak.current} {weekWord(streak.current)} подряд
+                  </div>
+                  <div className="ss">Лучшая: {streak.best}</div>
+                </div>
+              </div>
+            </section>
+
+            {weighOpen && (
+              <WeighInSheet
+                initialKg={lastWeight?.weightKg ?? null}
+                onSave={(kg) => void saveWeighIn(kg)}
+                onClose={() => setWeighOpen(false)}
+              />
+            )}
+
+            {briefOpen && (
+              <BriefForm
+                defaultWeightKg={lastWeight?.weightKg ?? null}
+                onDone={(brief) => {
+                  setBriefOpen(false);
+                  void onBrief(brief);
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {dayPick !== null && (
+          <DayPicker
+            day={dayPick}
+            week={week}
+            onPick={(choice) => {
+              updateWeek({ ...week, [dayPick]: choice });
+              setDayPick(null);
+            }}
+            onClose={() => setDayPick(null)}
+          />
         )}
       </>
     );
@@ -221,6 +573,11 @@ export default function TodayScreen() {
       <PlanPicker
         plans={step.plans}
         readiness={step.readiness}
+        emptyNote={
+          step.brief.focus && step.brief.focus.length > 0
+            ? "Выбранные группы сегодня грузить нельзя: болезненность 7+. Выбери другие мышцы или отдохни — это не лень, это восстановление."
+            : undefined
+        }
         onPick={(plan) => onPick(plan, step.readiness.score)}
         onBack={() => setStep({ kind: "brief" })}
       />
@@ -261,7 +618,13 @@ export default function TodayScreen() {
 
   return (
     <div className="screen">
-      <h1 className="screen__title">Тренировка записана</h1>
+      <h1 className="screen__title">Тренировка завершена</h1>
+      {step.muscles && (
+        <section className="card">
+          <h2 className="card__title">Что только что качали</h2>
+          <MuscleMap primary={step.muscles.primary} secondary={step.muscles.secondary} />
+        </section>
+      )}
       <section className="card">
         <div className="stats">
           <div className="stat">
@@ -306,13 +669,13 @@ export default function TodayScreen() {
       )}
       <button
         type="button"
-        className="button"
+        className="button button--primary"
         onClick={() => {
           setSync({ kind: "idle" });
           setStep({ kind: "brief" });
         }}
       >
-        Заполнить бриф заново
+        Завершить и на главную
       </button>
     </div>
   );

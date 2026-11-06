@@ -976,6 +976,19 @@ body {
   fill: var(--accent);
 }
 
+.chart__goal {
+  stroke: var(--warn);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+  opacity: 0.85;
+}
+
+.chart__goallabel {
+  font-size: 8px;
+  fill: var(--warn);
+  font-variant-numeric: tabular-nums;
+}
+
 .chart__ylabel,
 .chart__xlabel {
   font-size: 8px;

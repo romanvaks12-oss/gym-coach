@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { Brief } from "../../types";
 import { EXERCISES } from "../../domain/catalog";
 import type { PerformedSet } from "../progression";
-import { buildPlans, daysBetween, daysSinceMuscle, weeklySets } from "../plan";
+import {
+  buildFocusedPlan,
+  buildPlans,
+  daysBetween,
+  daysSinceExercise,
+  daysSinceMuscle,
+  restSecondsFor,
+  weeklySets,
+} from "../plan";
 import { computeReadiness } from "../readiness";
 
 const TODAY = "2026-10-25";
@@ -49,7 +57,7 @@ describe("daysSinceMuscle / weeklySets", () => {
 });
 
 describe("buildPlans", () => {
-  it("без истории предлагает всё тело первым", () => {
+  it("без истории собирает план по шаблону дня", () => {
     const readiness = computeReadiness(brief());
     const plans = buildPlans({
       brief: brief(),
@@ -59,7 +67,7 @@ describe("buildPlans", () => {
       todayIso: TODAY,
     });
     expect(plans.length).toBeGreaterThan(0);
-    expect(plans[0].dayType).toBe("full");
+    expect(["chest", "back", "legs"]).toContain(plans[0].dayType);
     expect(plans[0].items.length).toBeGreaterThanOrEqual(4);
     expect(plans[0].items.length).toBeLessThanOrEqual(6);
   });
@@ -121,9 +129,9 @@ describe("buildPlans", () => {
       history: [],
       exercises: EXERCISES,
       todayIso: TODAY,
-      preferredDayType: "lower",
+      preferredDayType: "legs",
     });
-    expect(plans[0].dayType).toBe("lower");
+    expect(plans[0].dayType).toBe("legs");
   });
 
   it("запланированный день не перебивает запрет по болезненности", () => {
@@ -134,9 +142,9 @@ describe("buildPlans", () => {
       history: [],
       exercises: EXERCISES,
       todayIso: TODAY,
-      preferredDayType: "lower",
+      preferredDayType: "legs",
     });
-    for (const plan of plans) expect(plan.dayType).not.toBe("lower");
+    for (const plan of plans) expect(plan.dayType).not.toBe("legs");
   });
 
   it("вес берётся из истории по двойной прогрессии", () => {
@@ -181,7 +189,7 @@ describe("buildPlans", () => {
     }
   });
 
-  it("после верха предлагает низ первым", () => {
+  it("после дня груди предлагает спину первой", () => {
     const history = [set("bb-bench-press", "2026-10-23"), set("bb-row", "2026-10-23")];
     const plans = buildPlans({
       brief: brief(),
@@ -189,9 +197,9 @@ describe("buildPlans", () => {
       history,
       exercises: EXERCISES,
       todayIso: TODAY,
-      lastDayType: "upper",
+      lastDayType: "chest",
     });
-    expect(plans[0].dayType).toBe("lower");
+    expect(plans[0].dayType).toBe("back");
   });
 
   it("подтягивания: 2–3 повтора и не больше 3 подходов", () => {
@@ -215,6 +223,7 @@ describe("buildPlans", () => {
       history,
       exercises: custom,
       todayIso: TODAY,
+      preferredDayType: "back",
     });
     const pullUp = plans[0].items.find((i) => i.exerciseId === "bodyweight-pull-up");
     expect(pullUp).toBeDefined();
@@ -222,5 +231,117 @@ describe("buildPlans", () => {
     expect(pullUp!.repLow).toBeGreaterThanOrEqual(2);
     expect(pullUp!.repHigh).toBeLessThanOrEqual(4);
     expect(pullUp!.usesBodyweight).toBe(true);
+  });
+});
+
+describe("buildFocusedPlan", () => {
+  const musclesOf = (plan: { items: { exerciseId: string }[] }) =>
+    new Set(
+      plan.items.map((item) => EXERCISES.find((e) => e.id === item.exerciseId)!.primaryMuscle),
+    );
+
+  const build = (b: Brief) =>
+    buildFocusedPlan({
+      focus: b.focus ?? [],
+      brief: b,
+      readiness: computeReadiness(b),
+      history: [],
+      exercises: EXERCISES,
+      todayIso: TODAY,
+    });
+
+  it("собирает ровно выбранные группы, а не готовый шаблон", () => {
+    const b = brief({ focus: ["shoulders", "biceps"], soreness: { chest: 5, quads: 5 } });
+    const plans = build(b);
+    expect(plans).toHaveLength(1);
+    expect(plans[0].dayType).toBe("custom");
+    const muscles = musclesOf(plans[0]);
+    expect(muscles.size).toBeGreaterThan(0);
+    for (const muscle of muscles) {
+      expect(["shoulders", "biceps"]).toContain(muscle);
+    }
+  });
+
+  it("больная группа не попадает в план, даже если её выбрали", () => {
+    const b = brief({ focus: ["shoulders", "biceps"], soreness: { shoulders: 8 } });
+    const muscles = musclesOf(build(b)[0]);
+    expect(muscles.has("shoulders")).toBe(false);
+    expect(muscles.has("biceps")).toBe(true);
+  });
+
+  it("если болят все выбранные — плана нет", () => {
+    const b = brief({ focus: ["shoulders", "biceps"], soreness: { shoulders: 9, biceps: 9 } });
+    expect(build(b)).toEqual([]);
+  });
+
+  it("болезненность 4–6 режет подходы именно этой группы", () => {
+    const healthy = brief({ focus: ["shoulders", "biceps"] });
+    const sore = brief({ focus: ["shoulders", "biceps"], soreness: { biceps: 5 } });
+    const setsOf = (b: Brief, muscle: string) => {
+      const plan = build(b)[0];
+      return plan.items
+        .filter((item) => EXERCISES.find((e) => e.id === item.exerciseId)!.primaryMuscle === muscle)
+        .reduce((sum, item) => sum + item.sets, 0);
+    };
+    expect(setsOf(sore, "biceps")).toBeLessThan(setsOf(healthy, "biceps"));
+    expect(setsOf(sore, "shoulders")).toBe(setsOf(healthy, "shoulders"));
+  });
+
+  it("30 минут — не больше четырёх упражнений", () => {
+    const b = brief({
+      minutes: 30,
+      focus: ["chest", "back", "shoulders", "biceps", "triceps"],
+    });
+    expect(build(b)[0].items.length).toBeLessThanOrEqual(4);
+  });
+
+  it("каждой выбранной группе достаётся хотя бы одно упражнение", () => {
+    const b = brief({ minutes: 90, focus: ["shoulders", "biceps", "core"] });
+    const muscles = musclesOf(build(b)[0]);
+    expect(muscles.has("shoulders")).toBe(true);
+    expect(muscles.has("biceps")).toBe(true);
+    expect(muscles.has("core")).toBe(true);
+  });
+});
+
+describe("ротация упражнений и отдых", () => {
+  const focused = (focus: Brief["focus"], history: PerformedSet[]) => {
+    const b = brief({ focus, minutes: 60 });
+    return buildFocusedPlan({
+      focus: focus ?? [],
+      brief: b,
+      readiness: computeReadiness(b),
+      history,
+      exercises: EXERCISES,
+      todayIso: TODAY,
+    })[0];
+  };
+
+  it("daysSinceExercise: 999 — не делали ни разу", () => {
+    expect(daysSinceExercise([], "bb-bench-press", TODAY)).toBe(999);
+    expect(daysSinceExercise([set("bb-bench-press", "2026-10-23")], "bb-bench-press", TODAY)).toBe(2);
+  });
+
+  it("недавнее упражнение уступает тому, чего давно не было", () => {
+    const plan = focused(["chest"], [set("bb-bench-press", "2026-10-22")]);
+    expect(plan.items[0].exerciseId).not.toBe("bb-bench-press");
+  });
+
+  it("порядок групп чередуется по давности", () => {
+    const plan = focused(
+      ["shoulders", "biceps"],
+      [set("bb-overhead-press", "2026-10-24"), set("bb-curl", "2026-10-19")],
+    );
+    const firstMuscle = EXERCISES.find((e) => e.id === plan.items[0].exerciseId)!.primaryMuscle;
+    expect(firstMuscle).toBe("biceps");
+  });
+
+  it("отдых по умолчанию зависит от движения", () => {
+    const squat = EXERCISES.find((e) => e.pattern === "squat")!;
+    const isolation = EXERCISES.find((e) => e.pattern === "isolation")!;
+    const timed = EXERCISES.find((e) => e.measure === "time")!;
+    expect(restSecondsFor(squat)).toBe(150);
+    expect(restSecondsFor(isolation)).toBe(60);
+    expect(restSecondsFor(timed)).toBe(60);
   });
 });

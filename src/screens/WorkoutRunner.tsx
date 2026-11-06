@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PlanItem, PlanOption } from "../core/plan";
+import { REST_CHOICES } from "../core/plan";
 import { nowIso } from "../core/dates";
 import { checkSetInput, formatKg } from "../core/validation";
 import type { PerformedSet } from "../core/progression";
+import { lastPerformance as lastPerformanceOf } from "../core/progression";
 import type { Exercise, SetLog } from "../types";
 import ExerciseSheet from "../components/ExerciseSheet";
 import WarmupHint from "../components/WarmupHint";
 import ExtraExerciseSheet from "../components/ExtraExerciseSheet";
 import { loadHistory } from "../storage/history";
+import { loadRestPrefs, saveRestPref } from "../storage/rest";
+import { platesText } from "../core/plates";
 
-const RPE_CHOICES = [6, 7, 8, 9, 10];
+/** RIR: сколько повторов осталось в запасе. Сразу записывает подход и запускает таймер */
+const RIR_CHOICES = [0, 1, 2, 3, 4];
 
 const toNumber = (value: string): number => {
   const trimmed = value.trim().replace(",", ".");
@@ -46,6 +51,8 @@ export default function WorkoutRunner({
   const [reps, setReps] = useState("");
   const [rpe, setRpe] = useState(8);
   const [restLeft, setRestLeft] = useState<number | null>(null);
+  /** Отдых, выбранный для конкретного упражнения и запомненный на будущее */
+  const [restPrefs, setRestPrefs] = useState<Record<string, number>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
   const [history, setHistory] = useState<PerformedSet[] | null>(null);
@@ -54,6 +61,13 @@ export default function WorkoutRunner({
   const [warning, setWarning] = useState<string | null>(null);
   /** Предупреждение уже показано — следующее нажатие записывает */
   const [confirmPending, setConfirmPending] = useState(false);
+
+  /** Запомненный отдых по упражнениям: подгружаем один раз при входе */
+  useEffect(() => {
+    loadRestPrefs()
+      .then(setRestPrefs)
+      .catch(() => setRestPrefs({}));
+  }, []);
 
   const item = items[index];
   const exercise = useMemo(
@@ -70,6 +84,12 @@ export default function WorkoutRunner({
     [logs, item],
   );
   const editingLog = editingId ? (logs.find((l) => l.id === editingId) ?? null) : null;
+
+  /** Как делал это упражнение в прошлый раз — для подписи и для подстановки веса */
+  const lastPerformance = useMemo(
+    () => (item && history ? lastPerformanceOf(history, item.exerciseId) : null),
+    [history, item],
+  );
 
   function resetToPlan() {
     if (!item) return;
@@ -124,9 +144,29 @@ export default function WorkoutRunner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, logs, items]);
 
-  // История нужна только для рекомендаций в «Добавить упражнение»
+  /**
+   * История подгружается после первого рендера. Если план не знает вес
+   * (упражнение делается впервые в этом плане), подставляем тот, с которым
+   * работал в прошлый раз, — чтобы не вводить заново, а только поправить.
+   */
   useEffect(() => {
-    if (!extraOpen || history !== null) return;
+    if (!history || editingId || ownLogs.length > 0 || !lastPerformance) return;
+    if (isBodyweight) {
+      if (extraWeight !== "") return;
+      const extra = bodyWeight
+        ? Math.max(0, lastPerformance.weight - bodyWeight)
+        : lastPerformance.weight;
+      if (extra > 0) setExtraWeight(formatKg(extra));
+      return;
+    }
+    if (item.weight !== null) return;
+    setWeight((current) => (current === "" ? formatKg(lastPerformance.weight) : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history]);
+
+  // История нужна и для подсказки «в прошлый раз», и для рекомендаций в «Добавить упражнение»
+  useEffect(() => {
+    if (history !== null) return;
     let cancelled = false;
     loadHistory()
       .then((value) => {
@@ -138,7 +178,7 @@ export default function WorkoutRunner({
     return () => {
       cancelled = true;
     };
-  }, [extraOpen, history]);
+  }, [history]);
 
   useEffect(() => {
     if (restLeft === null) return;
@@ -207,7 +247,8 @@ export default function WorkoutRunner({
     if (editingId === id) resetToPlan();
   }
 
-  function submit() {
+  function submit(overrideRpe?: number) {
+    const rpeValue = overrideRpe ?? rpe;
     const { total, numericReps } = draft();
     const others = ownLogs.filter((l) => l.id !== editingId);
     const reference = others.length > 0 ? others[others.length - 1].weight : item.weight;
@@ -215,7 +256,7 @@ export default function WorkoutRunner({
     const check = checkSetInput({
       weight: total,
       reps: numericReps,
-      rpe,
+      rpe: rpeValue,
       measure: item.measure,
       usesBodyweight: isBodyweight,
       referenceWeightKg: reference,
@@ -237,7 +278,7 @@ export default function WorkoutRunner({
 
     if (editingId) {
       setLogs((prev) =>
-        prev.map((l) => (l.id === editingId ? { ...l, weight: total, reps: numericReps, rpe } : l)),
+        prev.map((l) => (l.id === editingId ? { ...l, weight: total, reps: numericReps, rpe: rpeValue } : l)),
       );
       resetToPlan();
       return;
@@ -250,13 +291,13 @@ export default function WorkoutRunner({
       setIndex: nextSetNumber,
       weight: total,
       reps: numericReps,
-      rpe,
+      rpe: rpeValue,
       isWarmup: false,
       createdAt: nowIso(),
       pendingSync: true,
     };
     setLogs((prev) => [...prev, log]);
-    setRestLeft(item.restSec);
+    setRestLeft(restPrefs[item.exerciseId] ?? item.restSec);
 
     if (isBodyweight) {
       if (isTime) {
@@ -271,7 +312,7 @@ export default function WorkoutRunner({
       setWeight(formatKg(total));
     }
     setReps(String(numericReps));
-    setRpe(rpe);
+    setRpe(rpeValue);
     setError(null);
     setWarning(null);
     setConfirmPending(false);
@@ -312,7 +353,7 @@ export default function WorkoutRunner({
       : `${formatKg(item.weight)} кг`;
 
   return (
-    <div className="screen">
+    <div className="screen runner">
       <div className="runner__top">
         <span className="hint">
           Упражнение {index + 1} из {items.length} · {plan.title}
@@ -335,6 +376,15 @@ export default function WorkoutRunner({
             прервать
           </button>
         </span>
+      </div>
+
+      <div className="runner__progress" aria-hidden="true">
+        {items.map((it, i) => (
+          <span
+            key={`${it.exerciseId}-${i}`}
+            className={i < index ? "seg seg--done" : i === index ? "seg seg--live" : "seg"}
+          />
+        ))}
       </div>
 
       <h1 className="screen__title">{item.name}</h1>
@@ -371,6 +421,27 @@ export default function WorkoutRunner({
             <span className="rest__time">{restLeft} c</span>
             <span className="hint">отдых</span>
           </div>
+          <div className="chips">
+            {REST_CHOICES.map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                className={
+                  (restPrefs[item.exerciseId] ?? item.restSec) === choice
+                    ? "chip chip--sm chip--active"
+                    : "chip chip--sm"
+                }
+                onClick={() => {
+                  setRestLeft(choice);
+                  setRestPrefs((prev) => ({ ...prev, [item.exerciseId]: choice }));
+                  void saveRestPref(item.exerciseId, choice);
+                }}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+          <p className="hint">Отдых запомним для этого упражнения</p>
           <div className="chips">
             <button
               type="button"
@@ -444,6 +515,17 @@ export default function WorkoutRunner({
                 clearNotices();
               }}
             />
+            {lastPerformance && (
+              <span className="hint">
+                В прошлый раз:{" "}
+                {isTime
+                  ? `${lastPerformance.reps} с${lastPerformance.weight > 0 ? ` · ${formatKg(lastPerformance.weight)} кг` : ""}`
+                  : `${formatKg(lastPerformance.weight)} кг × ${lastPerformance.reps}`}
+              </span>
+            )}
+            {exercise?.equipment === "barbell" && !isTime && toNumber(weight) > 20 && (
+              <span className="hint">Блины: {platesText(toNumber(weight))}</span>
+            )}
           </label>
         )}
 
@@ -461,29 +543,29 @@ export default function WorkoutRunner({
         </label>
 
         <div className="field">
-          <span className="field__label">Насколько тяжело (1–10)</span>
-          <div className="segmented">
-            {RPE_CHOICES.map((value) => (
+          <span className="field__label">RIR — повторов в запасе</span>
+          <div className="chips chips--wrap">
+            {RIR_CHOICES.map((rir) => (
               <button
-                key={value}
+                key={rir}
                 type="button"
-                className={rpe === value ? "seg segmented__item--active" : "seg"}
-                onClick={() => {
-                  setRpe(value);
-                  clearNotices();
-                }}
+                className={rpe === 10 - rir ? "chip chip--rir chip--active" : "chip chip--rir"}
+                onClick={() => submit(10 - rir)}
+                aria-label={`RIR ${rir} — записать подход`}
               >
-                {value}
+                {rir}
               </button>
             ))}
           </div>
-          <span className="hint">8 — ещё 2 повтора в запасе, 10 — последний на пределе</span>
+          <span className="hint">
+            Нажал RIR — подход записан и сразу пошёл таймер отдыха. 0 — на пределе, 4 — запас большой
+          </span>
         </div>
 
         {error && <p className="notice notice--error">{error}</p>}
         {warning && <p className="notice notice--warn">{warning}</p>}
 
-        <button type="button" className="button" onClick={submit}>
+        <button type="button" className="button" onClick={() => submit()}>
           {editingId
             ? "Сохранить изменения"
             : warning
@@ -514,21 +596,34 @@ export default function WorkoutRunner({
 
         {ownLogs.length > 0 && (
           <ul className="setlist">
-            {ownLogs.map((l) => (
-              <li
-                key={l.id}
-                className={l.id === editingId ? "setlist__row setlist__row--editing" : "setlist__row"}
-              >
-                <span>
-                  {l.setIndex}. {l.weight > 0 ? `${formatKg(l.weight)} кг` : "свой вес"} × {l.reps}
-                  {isTime ? " с" : ""}
-                  <span className="hint"> · RPE {l.rpe}</span>
-                </span>
-                <button type="button" className="mini" onClick={() => startEdit(l)}>
-                  правка
-                </button>
-              </li>
-            ))}
+            {ownLogs.map((l) => {
+              const missed = l.reps < item.repLow;
+              return (
+                <li
+                  key={l.id}
+                  className={[
+                    "setlist__row",
+                    l.id === editingId ? "setlist__row--editing" : "",
+                    missed ? "setlist__row--missed" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <span className="setlist__num">{l.setIndex}</span>
+                  <span className="setlist__val">
+                    {l.weight > 0 ? `${formatKg(l.weight)} кг` : "свой вес"}
+                  </span>
+                  <span className="setlist__val">
+                    × {l.reps}
+                    {isTime ? " с" : ""}
+                  </span>
+                  <span className="setlist__rir">RIR {10 - l.rpe}</span>
+                  <button type="button" className="mini" onClick={() => startEdit(l)}>
+                    правка
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
