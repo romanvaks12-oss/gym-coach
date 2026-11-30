@@ -352,37 +352,46 @@ export default function WorkoutRunner({
       ? "подбери"
       : `${formatKg(item.weight)} кг`;
 
+  /** Состояние каждого упражнения: серый=не начато, оранжевый=не доделан, зелёный=готово */
+  const exerciseStatuses = items.map((it, i) => {
+    const done = logs.filter((l) => l.exerciseId === it.exerciseId);
+    if (done.length === 0) return "pending";
+    if (done.length >= it.sets) return "done";
+    return i === index ? "active" : "incomplete";
+  });
+
   return (
     <div className="screen runner">
-      <div className="runner__top">
-        <span className="hint">
-          Упражнение {index + 1} из {items.length} · {plan.title}
-          {isExtra && " · добавлено"}
+      {/* === ШАПКА: прервать · название · добавить === */}
+      <div className="runner__header">
+        <button type="button" className="linkbtn linkbtn--danger" onClick={onCancel}>
+          прервать
+        </button>
+        <span className="runner__header-title">
+          {index + 1}/{items.length}
+          {isExtra && " · доб."}
         </span>
-        <span className="runner__nav">
-          {index > 0 && (
-            <button
-              type="button"
-              className="linkbtn"
-              onClick={() => {
-                setRestLeft(null);
-                setIndex((i) => Math.max(0, i - 1));
-              }}
-            >
-              ← пред.
-            </button>
-          )}
-          <button type="button" className="linkbtn" onClick={onCancel}>
-            прервать
-          </button>
-        </span>
+        <button type="button" className="linkbtn" onClick={() => setExtraOpen(true)}>
+          + упр.
+        </button>
       </div>
 
-      <div className="runner__progress" aria-hidden="true">
+      {/* === ТОЧКИ-ПЕРЕКЛЮЧАТЕЛИ === */}
+      <div className="runner__dots" role="tablist" aria-label="Упражнения тренировки">
         {items.map((it, i) => (
-          <span
+          <button
             key={`${it.exerciseId}-${i}`}
-            className={i < index ? "seg seg--done" : i === index ? "seg seg--live" : "seg"}
+            type="button"
+            role="tab"
+            title={it.name}
+            aria-selected={i === index}
+            className={`runner__dot runner__dot--${exerciseStatuses[i]}${i === index ? " runner__dot--current" : ""}`}
+            onClick={() => {
+              setRestLeft(null);
+              setEditingId(null);
+              clearNotices();
+              setIndex(i);
+            }}
           />
         ))}
       </div>
@@ -390,23 +399,6 @@ export default function WorkoutRunner({
       <h1 className="screen__title">{item.name}</h1>
 
       <section className="card">
-        <div className="runner__target">
-          <div>
-            <span className="hint">Цель</span>
-            <div className="runner__goal">
-              {item.sets} × {item.repLow}–{item.repHigh}
-              {isTime ? " с" : ""}
-            </div>
-          </div>
-          <div>
-            <span className="hint">Вес</span>
-            <div className="runner__goal">{weightLabel}</div>
-          </div>
-          <div>
-            <span className="hint">RPE</span>
-            <div className="runner__goal">{item.targetRpe}</div>
-          </div>
-        </div>
         <p className="hint">{item.reason}</p>
         <button type="button" className="button button--ghost" onClick={() => setSheetOpen(true)}>
           Как делать и что работает
@@ -415,6 +407,7 @@ export default function WorkoutRunner({
 
       <WarmupHint item={item} />
 
+      {/* Таймер отдыха */}
       {restLeft !== null && (
         <section className="card card--rest">
           <div className="rest__row">
@@ -426,11 +419,9 @@ export default function WorkoutRunner({
               <button
                 key={choice}
                 type="button"
-                className={
-                  (restPrefs[item.exerciseId] ?? item.restSec) === choice
-                    ? "chip chip--sm chip--active"
-                    : "chip chip--sm"
-                }
+                className={(restPrefs[item.exerciseId] ?? item.restSec) === choice
+                  ? "chip chip--sm chip--active"
+                  : "chip chip--sm"}
                 onClick={() => {
                   setRestLeft(choice);
                   setRestPrefs((prev) => ({ ...prev, [item.exerciseId]: choice }));
@@ -443,85 +434,65 @@ export default function WorkoutRunner({
           </div>
           <p className="hint">Отдых запомним для этого упражнения</p>
           <div className="chips">
-            <button
-              type="button"
-              className="chip"
-              onClick={() => setRestLeft((v) => Math.max(0, (v ?? 15) - 15))}
-            >
-              −15 c
-            </button>
-            <button type="button" className="chip" onClick={() => setRestLeft(null)}>
-              пропустить
-            </button>
+            <button type="button" className="chip" onClick={() => setRestLeft((v) => Math.max(0, (v ?? 15) - 15))}>−15 c</button>
+            <button type="button" className="chip" onClick={() => setRestLeft(null)}>пропустить</button>
           </div>
         </section>
       )}
 
+      {/* === ПОДХОДЫ — компактная сетка === */}
       <section className="card">
         <h2 className="card__title">
           {editingLog
             ? `Правка подхода ${editingLog.setIndex}`
             : ownLogs.length >= item.sets
-              ? `Подход ${nextSetNumber} — норма выполнена`
+              ? `Подход ${nextSetNumber} — норма выполнена ✓`
               : `Подход ${nextSetNumber} из ${item.sets}`}
         </h2>
 
+        {/* Цели в компактной строке */}
+        <div className="sets__targets">
+          <div className="sets__target-item sets__target-item--weight">
+            <span className="sets__target-label">Вес</span>
+            <span className="sets__target-value">{weightLabel}</span>
+          </div>
+          <div className="sets__target-item sets__target-item--reps">
+            <span className="sets__target-label">× Повт.</span>
+            <span className="sets__target-value">{item.repLow}–{item.repHigh}</span>
+          </div>
+          <div className="sets__target-item sets__target-item--rpe">
+            <span className="sets__target-label">RPE</span>
+            <span className="sets__target-value">{item.targetRpe}</span>
+          </div>
+        </div>
+
+        {error && <p className="notice notice--error">{error}</p>}
+        {warning && <p className="notice notice--warn">{warning}</p>}
+
+        {/* Поля ввода веса/повторов/RIR */}
         {isBodyweight ? (
           isTime ? (
-            <label className="field">
-              <span className="field__label">Вес, кг (0 — только свой вес)</span>
-              <input
-                className="input"
-                inputMode="decimal"
-                value={extraWeight}
-                placeholder="0"
-                onChange={(e) => {
-                  setExtraWeight(e.target.value);
-                  clearNotices();
-                }}
-              />
+            <label className="field field--half">
+              <span className="field__label">Доп. вес, кг (0 — свой)</span>
+              <input className="input" inputMode="decimal" value={extraWeight} placeholder="0"
+                onChange={(e) => { setExtraWeight(e.target.value); clearNotices(); }} />
             </label>
           ) : (
             <div className="row">
-              <label className="field field--half">
-                <span className="field__label">Свой вес</span>
-                <input className="input" value={bodyWeight ? `${formatKg(bodyWeight)} кг` : "не указан"} readOnly />
-              </label>
-              <label className="field field--half">
-                <span className="field__label">Доп. вес, кг</span>
-                <input
-                  className="input"
-                  inputMode="decimal"
-                  placeholder="0"
-                  value={extraWeight}
-                  onChange={(e) => {
-                    setExtraWeight(e.target.value);
-                    clearNotices();
-                  }}
-                />
-              </label>
+              <label className="field field--half"><span className="field__label">Свой вес</span>
+                <input className="input" value={bodyWeight ? `${formatKg(bodyWeight)} кг` : "—"} readOnly /></label>
+              <label className="field field--half"><span className="field__label">Доп. вес, кг</span>
+                <input className="input" inputMode="decimal" placeholder="0" value={extraWeight}
+                  onChange={(e) => { setExtraWeight(e.target.value); clearNotices(); }} /></label>
             </div>
           )
         ) : (
           <label className="field">
             <span className="field__label">Вес снаряда, кг</span>
-            <input
-              className="input"
-              inputMode="decimal"
-              value={weight}
-              placeholder="0"
-              onChange={(e) => {
-                setWeight(e.target.value);
-                clearNotices();
-              }}
-            />
+            <input className="input" inputMode="decimal" value={weight} placeholder="0"
+              onChange={(e) => { setWeight(e.target.value); clearNotices(); }} />
             {lastPerformance && (
-              <span className="hint">
-                В прошлый раз:{" "}
-                {isTime
-                  ? `${lastPerformance.reps} с${lastPerformance.weight > 0 ? ` · ${formatKg(lastPerformance.weight)} кг` : ""}`
-                  : `${formatKg(lastPerformance.weight)} кг × ${lastPerformance.reps}`}
-              </span>
+              <span className="hint">В прошлый раз: {lastPerformance.weight > 0 ? `${formatKg(lastPerformance.weight)} кг × ${lastPerformance.reps}` : `${lastPerformance.reps} повтор.`}</span>
             )}
             {exercise?.equipment === "barbell" && !isTime && toNumber(weight) > 20 && (
               <span className="hint">Блины: {platesText(toNumber(weight))}</span>
@@ -531,96 +502,62 @@ export default function WorkoutRunner({
 
         <label className="field">
           <span className="field__label">{isTime ? "Секунды" : "Повторы"}</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            value={reps}
-            onChange={(e) => {
-              setReps(e.target.value);
-              clearNotices();
-            }}
-          />
+          <input className="input" inputMode="numeric" value={reps}
+            onChange={(e) => { setReps(e.target.value); clearNotices(); }} />
         </label>
 
+        {/* RIR чипсы */}
         <div className="field">
-          <span className="field__label">RIR — повторов в запасе</span>
+          <span className="field__label">RIR →</span>
           <div className="chips chips--wrap">
             {RIR_CHOICES.map((rir) => (
-              <button
-                key={rir}
-                type="button"
+              <button key={rir} type="button"
                 className={rpe === 10 - rir ? "chip chip--rir chip--active" : "chip chip--rir"}
                 onClick={() => submit(10 - rir)}
-                aria-label={`RIR ${rir} — записать подход`}
-              >
+                aria-label={`RIR ${rir} — записать подход`}>
                 {rir}
               </button>
             ))}
           </div>
-          <span className="hint">
-            Нажал RIR — подход записан и сразу пошёл таймер отдыха. 0 — на пределе, 4 — запас большой
-          </span>
+          <span className="hint">Нажал — подход записан + таймер пошёл</span>
         </div>
 
-        {error && <p className="notice notice--error">{error}</p>}
-        {warning && <p className="notice notice--warn">{warning}</p>}
-
+        {/* Кнопка ручная */}
         <button type="button" className="button" onClick={() => submit()}>
-          {editingId
-            ? "Сохранить изменения"
-            : warning
-              ? "Всё верно, записать"
-              : "Записать подход"}
+          {editingId ? "Сохранить изменения" : warning ? "Всё верно, записать" : "Записать подход"}
         </button>
 
         {!editingId && ownLogs.length > 0 && (
-          <button type="button" className="button button--ghost" onClick={resetToPlan}>
-            Сбросить к плану
-          </button>
+          <button type="button" className="button button--ghost" onClick={resetToPlan}>Сбросить к плану</button>
         )}
 
         {editingId && (
           <div className="row">
-            <button
-              type="button"
-              className="button button--ghost button--danger"
-              onClick={() => removeSet(editingId)}
-            >
-              Удалить подход
-            </button>
-            <button type="button" className="button button--ghost" onClick={resetToPlan}>
-              Отмена
-            </button>
+            <button type="button" className="button button--ghost button--danger" onClick={() => removeSet(editingId)}>Удалить подход</button>
+            <button type="button" className="button button--ghost" onClick={resetToPlan}>Отмена</button>
           </div>
         )}
 
+        {/* Список записанных подходов */}
         {ownLogs.length > 0 && (
           <ul className="setlist">
             {ownLogs.map((l) => {
               const missed = l.reps < item.repLow;
               return (
-                <li
-                  key={l.id}
-                  className={[
-                    "setlist__row",
-                    l.id === editingId ? "setlist__row--editing" : "",
-                    missed ? "setlist__row--missed" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
+                <li key={l.id} className={[
+                  "setlist__row",
+                  l.id === editingId ? "setlist__row--editing" : "",
+                  missed ? "setlist__row--missed" : "",
+                ].filter(Boolean).join(" ")}>
                   <span className="setlist__num">{l.setIndex}</span>
                   <span className="setlist__val">
                     {l.weight > 0 ? `${formatKg(l.weight)} кг` : "свой вес"}
                   </span>
                   <span className="setlist__val">
-                    × {l.reps}
-                    {isTime ? " с" : ""}
+                    × {l.reps}{isTime ? " с" : ""}
                   </span>
-                  <span className="setlist__rir">RIR {10 - l.rpe}</span>
-                  <button type="button" className="mini" onClick={() => startEdit(l)}>
-                    правка
-                  </button>
+                  <span className="setlist__rir">{10 - l.rpe}</span>
+                  <button type="button" className="mini" onClick={() => startEdit(l)}>правка</button>
                 </li>
               );
             })}
@@ -628,30 +565,15 @@ export default function WorkoutRunner({
         )}
       </section>
 
-      <button type="button" className="button button--ghost" onClick={() => setExtraOpen(true)}>
-        + Добавить упражнение
-      </button>
-      {isLast && (
-        <p className="hint">
-          Есть время и силы? Добавь упражнение — подходы, повторы и вес подберутся по твоей истории.
-        </p>
-      )}
-
       <button type="button" className={isLast ? "button" : "button button--ghost"} onClick={next}>
         {isLast ? "Завершить тренировку" : "Следующее упражнение →"}
       </button>
 
       {sheetOpen && <ExerciseSheet exercise={exercise} onClose={() => setSheetOpen(false)} />}
-
       {extraOpen && (
-        <ExtraExerciseSheet
-          exercises={exercises}
-          usedIds={items.map((entry) => entry.exerciseId)}
-          history={history ?? []}
-          volumeMultiplier={plan.volumeMultiplier}
-          onPick={addExtra}
-          onClose={() => setExtraOpen(false)}
-        />
+        <ExtraExerciseSheet exercises={exercises} usedIds={items.map((entry) => entry.exerciseId)}
+          history={history ?? []} volumeMultiplier={plan.volumeMultiplier} onPick={addExtra}
+          onClose={() => setExtraOpen(false)} />
       )}
     </div>
   );

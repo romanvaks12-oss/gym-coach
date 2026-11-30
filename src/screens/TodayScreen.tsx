@@ -27,6 +27,7 @@ import {
 import MuscleMap from "../components/MuscleMap";
 import DayPicker from "../components/DayPicker";
 import WeighInSheet from "../components/WeighInSheet";
+import CardioSheet, { type CardioDraft } from "../components/CardioSheet";
 import { LineChart } from "../components/Charts";
 import { streakWeeks } from "../core/streak";
 import BriefForm from "./BriefForm";
@@ -103,6 +104,9 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
   const [week, setWeek] = useState<WeekPlan>(DEFAULT_WEEK_PLAN);
   const [briefOpen, setBriefOpen] = useState(false);
   const [weighOpen, setWeighOpen] = useState(false);
+  /** Кардио отдельно от тренировки: бег/плавание/велосипед в любой день */
+  const [cardioOpen, setCardioOpen] = useState<CardioDraft["activity"] | null>(null);
+  const [lastCardio, setLastCardio] = useState("");
   /** Честная ошибка вместо вечного «Считаю план…» */
   const [planError, setPlanError] = useState<string | null>(null);
   /** День, для которого открыт выбор тренировки */
@@ -125,6 +129,10 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
         setLastWorkout(latest);
       })
       .catch(() => setDoneDates(new Set()));
+    // Кардио тоже помечает день сделанным и входит в серию недель
+    db.getAll<RunLog>("runs")
+      .then((all) => setDoneDates((prev) => new Set([...prev, ...all.map((r) => r.date)])))
+      .catch(() => {});
     db.getAll<BodyMetric>("body")
       .then((all) => {
         const sorted = [...all].sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -216,21 +224,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
 
       // Кардио за сегодня — отдельная запись (включая плавание без времени).
       if (brief.cardio) {
-        try {
-          const run: RunLog = {
-            id: crypto.randomUUID(),
-            date: today,
-            activity: brief.cardio.activity,
-            distanceKm: brief.cardio.distanceKm,
-            durationSec: brief.cardio.durationSec,
-            createdAt: nowIso(),
-            pendingSync: true,
-          };
-          await db.put("runs", run);
-          void trySync();
-        } catch {
-          setPlanError("Кардио сохранить не удалось — обнови страницу и попробуй снова.");
-        }
+        await saveCardio(brief.cardio);
       }
 
       setStep({ kind: "plans", plans, readiness, brief });
@@ -238,6 +232,32 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
       setPlanError("Не удалось собрать план. Обнови страницу и попробуй ещё раз.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * Сохраняет кардио (бег / плавание / велосипед) как запись на сегодня.
+   * Работает и вне тренировки: в день отдыха можно просто записать активность.
+   */
+  async function saveCardio(draft: CardioDraft) {
+    try {
+      const run: RunLog = {
+        id: crypto.randomUUID(),
+        date: todayIso(),
+        activity: draft.activity,
+        distanceKm: draft.distanceKm,
+        durationSec: draft.durationSec,
+        createdAt: nowIso(),
+        pendingSync: true,
+      };
+      await db.put("runs", run);
+      const date = run.date;
+      setDoneDates((prev) => new Set(prev).add(date));
+      void trySync();
+      return true;
+    } catch {
+      setPlanError("Кардио сохранить не удалось — обнови страницу и попробуй снова.");
+      return false;
     }
   }
 
@@ -372,8 +392,42 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
           ? `Кардио по плану: ${ACTIVITY_LABELS[planned]}`
           : "Соберём план: сон, болезненность, время";
 
+    const cardioActions = (
+      <section className="today-cardio" aria-label="Записать кардио">
+        <h2 className="lbl2">Записать кардио</h2>
+        <div className="cardio-actions">
+          {(["run", "swim", "bike"] as const).map(activity => (
+            <button key={activity} type="button" className="chip"
+              onClick={() => setCardioOpen(activity)}><span aria-hidden="true">{ACTIVITY_ICONS[activity]}</span> {ACTIVITY_LABELS[activity]}</button>
+          ))}
+        </div>
+        {lastCardio && <p className="hint" role="status">{lastCardio} · {
+          sync.kind === "ok" ? "Сверено с таблицей" :
+          sync.kind === "sending" ? "Отправляю в таблицу…" :
+          sync.kind === "error" ? sync.message : "На телефоне"
+        }</p>}
+        {lastCardio && sync.kind === "error" && (
+          <button className="chip" onClick={() => void trySync()}>Повторить отправку</button>
+        )}
+      </section>
+    );
+
     return (
-      <>
+      <div className="screen">
+        {cardioOpen && (
+          <CardioSheet initialType={cardioOpen}
+            onSave={async (draft) => {
+              if (await saveCardio(draft)) {
+                setLastCardio(ACTIVITY_LABELS[draft.activity] + " · " + draft.distanceKm.toLocaleString("ru-RU") + " км");
+                setCardioOpen(null);
+                return true;
+              }
+              return false;
+            }}
+            onClose={() => setCardioOpen(null)}
+          />
+        )}
+
         {active && (
           <div className="screen">
             <section className="card">
@@ -400,6 +454,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
               >
                 Отменить тренировку
               </button>
+              {cardioActions}
             </section>
           </div>
         )}
@@ -471,6 +526,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
               >
                 Собрать план на сегодня
               </button>
+              {cardioActions}
             </section>
 
             {lastWorkout && (
@@ -542,13 +598,31 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
             )}
 
             {briefOpen && (
-              <BriefForm
-                defaultWeightKg={lastWeight?.weightKg ?? null}
-                onDone={(brief) => {
-                  setBriefOpen(false);
-                  void onBrief(brief);
-                }}
-              />
+              <div className="modal-backdrop" onClick={() => setBriefOpen(false)}>
+                <div
+                  className="modal-sheet"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Бриф перед тренировкой"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    className="modal-sheet__close"
+                    onClick={() => setBriefOpen(false)}
+                    aria-label="Закрыть бриф"
+                  >
+                    ✕
+                  </button>
+                  <BriefForm
+                    defaultWeightKg={lastWeight?.weightKg ?? null}
+                    onDone={(brief) => {
+                      setBriefOpen(false);
+                      void onBrief(brief);
+                    }}
+                  />
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -564,7 +638,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
             onClose={() => setDayPick(null)}
           />
         )}
-      </>
+      </div>
     );
   }
 

@@ -8,7 +8,8 @@
  * - токен и URL живут только в localStorage телефона, в репозиторий не попадают.
  */
 import { mergeById } from "../core/merge";
-import type { AppSettings, BodyMetric, SetLog, Workout } from "../types";
+import { kindOf } from "../core/run";
+import type { AppSettings, BodyMetric, RunLog, SetLog, Workout } from "../types";
 import { db, saveSettings } from "./db";
 
 const TIMEOUT_MS = 20_000;
@@ -162,18 +163,47 @@ export function parseBodyRow(raw: unknown): BodyMetric | null {
   };
 }
 
+/** Строка без колонки активности или с битым значением — это бег. */
+
+export function parseRunRow(raw: unknown): RunLog | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = str(row.id);
+  const date = isoDate(row.date);
+  if (!id || !date) return null;
+
+  const distanceKm = maybeNum(row.distanceKm);
+  if (distanceKm === null || distanceKm <= 0 || distanceKm > 500) return null;
+
+  // Плавание без времени законно: 0 остаётся 0, битое значение — тоже 0
+  const duration = maybeNum(row.durationSec);
+  const durationSec = duration === null || duration < 0 ? 0 : Math.min(7200, Math.round(duration));
+
+  return {
+    id,
+    date,
+    activity: kindOf({ activity: str(row.activity) }),
+    distanceKm,
+    durationSec,
+    createdAt: str(row.createdAt) || `${date}T00:00:00.000Z`,
+    pendingSync: false,
+  };
+}
+
 /* ---------- запросы ---------- */
 
 export async function pendingCount(): Promise<number> {
-  const [workouts, sets, body] = await Promise.all([
+  const [workouts, sets, body, runs] = await Promise.all([
     db.getAll<Workout>("workouts"),
     db.getAll<SetLog>("sets"),
     db.getAll<BodyMetric>("body"),
+    db.getAll<RunLog>("runs"),
   ]);
   return (
     workouts.filter((item) => item.pendingSync).length +
     sets.filter((item) => item.pendingSync).length +
-    body.filter((item) => item.pendingSync).length
+    body.filter((item) => item.pendingSync).length +
+    runs.filter((item) => item.pendingSync).length
   );
 }
 
@@ -186,6 +216,9 @@ export async function testConnection(settings: AppSettings): Promise<PingResult>
       { method: "GET" },
     );
     if (!payload.ok) return { ok: false, error: errorText(payload) };
+    if (!(Number(payload.schemaVersion) >= 2)) {
+      return { ok: false, error: "Подключение есть, но скрипт не поддерживает кардио. Обнови развёртывание Apps Script." };
+    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Сеть недоступна" };
@@ -227,6 +260,11 @@ export async function pullReplace(settings: AppSettings): Promise<PullResult> {
     const rawWorkouts = Array.isArray(data.workouts) ? data.workouts : [];
     const rawSets = Array.isArray(data.sets) ? data.sets : [];
     const rawBody = Array.isArray(data.body) ? data.body : [];
+    if (!Array.isArray(data.runs)) {
+      return { ok: false, workouts: 0, sets: 0, body: 0,
+        error: "В ответе таблицы нет кардио. Обнови развёртывание Apps Script. Локальные данные сохранены." };
+    }
+    const rawRuns = data.runs;
 
     const workouts = rawWorkouts
       .map(parseWorkoutRow)
@@ -236,8 +274,9 @@ export async function pullReplace(settings: AppSettings): Promise<PullResult> {
       .map(parseSetRow)
       .filter((x): x is SetLog => x !== null && workoutIds.has(x.workoutId));
     const body = rawBody.map(parseBodyRow).filter((x): x is BodyMetric => x !== null);
+    const runs = rawRuns.map(parseRunRow).filter((x): x is RunLog => x !== null);
 
-    if (workouts.length === 0 && sets.length === 0 && body.length === 0) {
+    if (workouts.length === 0 && sets.length === 0 && body.length === 0 && runs.length === 0) {
       return {
         ok: false,
         workouts: 0,
@@ -247,11 +286,17 @@ export async function pullReplace(settings: AppSettings): Promise<PullResult> {
       };
     }
 
-    await Promise.all([db.clear("workouts"), db.clear("sets"), db.clear("body")]);
+    await Promise.all([
+      db.clear("workouts"),
+      db.clear("sets"),
+      db.clear("body"),
+      db.clear("runs"),
+    ]);
     await Promise.all([
       db.putMany("workouts", workouts),
       db.putMany("sets", sets),
       db.putMany("body", body),
+      db.putMany("runs", runs),
     ]);
 
     const at = str(response.serverTime) || new Date().toISOString();
@@ -277,16 +322,19 @@ export async function syncNow(settings: AppSettings): Promise<SyncResult> {
   }
 
   try {
-    const [allWorkouts, allSets, allBody] = await Promise.all([
+    const [allWorkouts, allSets, allBody, allRuns] = await Promise.all([
       db.getAll<Workout>("workouts"),
       db.getAll<SetLog>("sets"),
       db.getAll<BodyMetric>("body"),
+      db.getAll<RunLog>("runs"),
     ]);
 
     const pendingWorkouts = allWorkouts.filter((item) => item.pendingSync);
     const pendingSets = allSets.filter((item) => item.pendingSync);
     const pendingBody = allBody.filter((item) => item.pendingSync);
-    const pushed = pendingWorkouts.length + pendingSets.length + pendingBody.length;
+    const pendingRuns = allRuns.filter((item) => item.pendingSync);
+    const pushed =
+      pendingWorkouts.length + pendingSets.length + pendingBody.length + pendingRuns.length;
 
     if (pushed > 0) {
       const response = await call(url, {
@@ -295,11 +343,21 @@ export async function syncNow(settings: AppSettings): Promise<SyncResult> {
         body: JSON.stringify({
           token,
           action: "push",
-          data: { workouts: pendingWorkouts, sets: pendingSets, body: pendingBody },
+          data: {
+            workouts: pendingWorkouts,
+            sets: pendingSets,
+            body: pendingBody,
+            runs: pendingRuns,
+          },
         }),
       });
       if (!response.ok) {
         return { ok: false, pushed: 0, pulled: 0, error: errorText(response) };
+      }
+      const counts = response.pushed as Record<string, unknown> | undefined;
+      if (pendingRuns.length && counts?.runs !== pendingRuns.length) {
+        return { ok: false, pushed: 0, pulled: 0,
+          error: "Таблица не подтвердила запись кардио. Обнови развёртывание Apps Script и повтори синхронизацию." };
       }
       await Promise.all([
         db.putMany(
@@ -313,6 +371,10 @@ export async function syncNow(settings: AppSettings): Promise<SyncResult> {
         db.putMany(
           "body",
           pendingBody.map((item) => ({ ...item, pendingSync: false })),
+        ),
+        db.putMany(
+          "runs",
+          pendingRuns.map((item) => ({ ...item, pendingSync: false })),
         ),
       ]);
     }
@@ -334,20 +396,34 @@ export async function syncNow(settings: AppSettings): Promise<SyncResult> {
     const remoteWorkouts = Array.isArray(data.workouts) ? data.workouts : [];
     const remoteSets = Array.isArray(data.sets) ? data.sets : [];
     const remoteBody = Array.isArray(data.body) ? data.body : [];
+    const remoteRuns = Array.isArray(data.runs) ? data.runs : [];
+    // Older clients marked cardio uploaded even when the script ignored it.
+    if (Array.isArray(data.runs)) {
+      const remoteIds = new Set(remoteRuns.map((row) => row?.id));
+      const missing = allRuns.filter((run) => !remoteIds.has(run.id));
+      if (missing.length) {
+        await db.putMany("runs", missing.map((run) => ({ ...run, pendingSync: true })));
+        return { ok: false, pushed, pulled: 0,
+          error: "Нашлось кардио только на телефоне. Нажми синхронизацию ещё раз для отправки." };
+      }
+    }
 
     // После успешной отправки своих «грязных» записей больше нет
     const localWorkouts = allWorkouts.map((item) => ({ ...item, pendingSync: false }));
     const localSets = allSets.map((item) => ({ ...item, pendingSync: false }));
     const localBody = allBody.map((item) => ({ ...item, pendingSync: false }));
+    const localRuns = allRuns.map((item) => ({ ...item, pendingSync: false }));
 
     const mergedWorkouts = mergeById(localWorkouts, remoteWorkouts.map(parseWorkoutRow).filter((x): x is Workout => x !== null));
     const mergedSets = mergeById(localSets, remoteSets.map(parseSetRow).filter((x): x is SetLog => x !== null));
     const mergedBody = mergeById(localBody, remoteBody.map(parseBodyRow).filter((x): x is BodyMetric => x !== null));
+    const mergedRuns = mergeById(localRuns, remoteRuns.map(parseRunRow).filter((x): x is RunLog => x !== null));
 
     await Promise.all([
       db.putMany("workouts", mergedWorkouts.merged),
       db.putMany("sets", mergedSets.merged),
       db.putMany("body", mergedBody.merged),
+      db.putMany("runs", mergedRuns.merged),
     ]);
 
     const pulled =
@@ -356,7 +432,9 @@ export async function syncNow(settings: AppSettings): Promise<SyncResult> {
       mergedSets.added +
       mergedSets.updated +
       mergedBody.added +
-      mergedBody.updated;
+      mergedBody.updated +
+      mergedRuns.added +
+      mergedRuns.updated;
 
     const at = str(response.serverTime) || new Date().toISOString();
     await saveSettings({ ...settings, lastSync: at });

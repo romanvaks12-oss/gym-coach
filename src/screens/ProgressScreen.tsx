@@ -24,8 +24,19 @@ import {
 } from "../core/analytics";
 import { LineChart, MuscleBars, WeekBars } from "../components/Charts";
 import { HistoryView } from "./HistoryScreen";
-import { ACTIVITY_ICONS, isActivity } from "../core/weekplan";
-import { formatDuration, formatPace, runTotals } from "../core/run";
+import { ACTIVITY_ICONS, ACTIVITY_LABELS } from "../core/weekplan";
+import {
+  CARDIO_KINDS,
+  SWIM_LAP_METERS,
+  cardioTotals,
+  cardioWeekly,
+  formatDuration,
+  formatPace,
+  kindOf,
+  paceSecPerKm,
+  runTotals,
+  type CardioKind,
+} from "../core/run";
 
 const TREND_LABEL: Record<TrendKind, string> = {
   progress: "рост",
@@ -148,35 +159,32 @@ export function ProgressView({
     loadSettings().then(s => setSettings(s)).catch(() => {});
   }, []);
 
+  const [cardioKind, setCardioKind] = useState<CardioKind>("run");
+
   const runStats = useMemo(() => runTotals(runs), [runs]);
+  const kindStats = useMemo(() => cardioTotals(cardioKind, runs), [cardioKind, runs]);
+  const kindWeekly = useMemo(
+    () => cardioWeekly(cardioKind, runs, weekStart),
+    [cardioKind, runs],
+  );
   const recentRuns = useMemo(
     () => [...runs].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10),
     [runs],
   );
-
-  /** Дистанция кардио по неделям: группировка по понедельнику, подпись — номер недели */
-  const runWeeklyPoints = useMemo(() => {
-    const buckets = new Map<string, number>();
+  /** Последние сеансы выбранного вида — список под графиком */
+  const kindRecent = useMemo(
+    () => recentRuns.filter((run) => kindOf(run) === cardioKind).slice(0, 8),
+    [recentRuns, cardioKind],
+  );
+  /** Есть ли хоть одна годная запись каждого вида — для счётчика на табе */
+  const kindCounts = useMemo(() => {
+    const counts: Record<CardioKind, number> = { run: 0, swim: 0, bike: 0 };
     for (const run of runs) {
-      if (!Number.isFinite(run.distanceKm) || run.distanceKm <= 0) continue;
-      const wk = weekStart(run.date);
-      buckets.set(wk, (buckets.get(wk) ?? 0) + run.distanceKm);
+      if (Number.isFinite(run.distanceKm) && run.distanceKm > 0) counts[kindOf(run)] += 1;
     }
-    return [...buckets.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .slice(-12)
-      .map(([start, value]) => ({ label: weekLabel(start), value: Math.round(value * 10) / 10 }));
+    return counts;
   }, [runs]);
 
-  /** Есть ли вообще кардио с дистанцией — для решения показывать график или нет */
-  const runRunsByWeek = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const run of runs) {
-      if (!Number.isFinite(run.distanceKm) || run.distanceKm <= 0) continue;
-      map.set(weekStart(run.date), (map.get(weekStart(run.date)) ?? 0) + run.distanceKm);
-    }
-    return map;
-  }, [runs]);
   const weeks = useMemo(
     () => weeklySummaries({ sets, workouts, todayIso: today, weeks: 8 }),
     [sets, workouts, today],
@@ -466,51 +474,100 @@ export function ProgressView({
           <h2 className="card__title">Кардио</h2>
           {runStats.count === 0 ? (
             <p className="hint">
-              Пока нет кардио. Отметь бег, плавание или велосипед в брифе — попадёт сюда.
+              Пока нет кардио. Запиши бег, плавание или велосипед — на главной или в брифе.
             </p>
           ) : (
             <>
-              {/* Сводка по всем видам кардио */}
-              <div className="stats">
-                <div className="stat">
-                  <span className="stat__value">{formatNumber(runStats.totalKm)}</span>
-                  <span className="stat__label">км всего</span>
-                </div>
-                {runStats.paceSecPerKm !== null && (
-                  <div className="stat">
-                    <span className="stat__value">{formatPace(runStats.paceSecPerKm)}</span>
-                    <span className="stat__label">средний темп</span>
-                  </div>
-                )}
-                <div className="stat">
-                  <span className="stat__value">{runStats.count}</span>
-                  <span className="stat__label">сеансов</span>
-                </div>
+              {/* Выбор вида: счётчик сеансов в скобках */}
+              <div className="chips chips--wrap">
+                {CARDIO_KINDS.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={cardioKind === kind ? "chip chip--active" : "chip"}
+                    onClick={() => setCardioKind(kind)}
+                    aria-pressed={cardioKind === kind}
+                  >
+                    {ACTIVITY_ICONS[kind]} {ACTIVITY_LABELS[kind].toLowerCase()} ({kindCounts[kind]})
+                  </button>
+                ))}
               </div>
 
-              {/* График дистанции по неделям */}
-              {weeks.length > 0 && runRunsByWeek.size > 0 && (
-                <LineChart
-                  points={runWeeklyPoints.map((p) => ({ label: p.label, value: p.value }))}
-                  format={(v) => v.toFixed(1)}
-                  unit="км"
-                  ariaLabel="Кардио по неделям"
-                />
-              )}
+              {kindStats.count === 0 ? (
+                <p className="hint">
+                  {ACTIVITY_LABELS[cardioKind]} пока не записывал — выбери другой вид или
+                  запиши активность на главной.
+                </p>
+              ) : (
+                <>
+                  <div className="stats">
+                    {cardioKind === "swim" ? (
+                      <div className="stat">
+                        <span className="stat__value">{formatNumber(kindStats.meters)}</span>
+                        <span className="stat__label">м всего</span>
+                      </div>
+                    ) : (
+                      <div className="stat">
+                        <span className="stat__value">{formatNumber(kindStats.totalKm)}</span>
+                        <span className="stat__label">км всего</span>
+                      </div>
+                    )}
+                    <div className="stat">
+                      <span className="stat__value">{formatPace(kindStats.paceSecPerKm)}</span>
+                      <span className="stat__label">
+                        {cardioKind === "bike" ? "средняя скорость" : "средний темп"}
+                      </span>
+                    </div>
+                    <div className="stat">
+                      <span className="stat__value">{kindStats.count}</span>
+                      <span className="stat__label">
+                        {plural(kindStats.count, "сеанс", "сеанса", "сеансов")}
+                      </span>
+                    </div>
+                    <div className="stat">
+                      <span className="stat__value">{formatDuration(kindStats.totalSec)}</span>
+                      <span className="stat__label">время всего</span>
+                    </div>
+                  </div>
 
-              {/* Последние сеансы */}
-              <ul className="datalist">
-                {recentRuns.map((run) => (
-                  <li key={run.id} className="datalist__row">
-                    <span>{weekLabel(run.date)}</span>
-                    <span className="datalist__value">
-                      {run.activity && isActivity(run.activity) ? `${ACTIVITY_ICONS[run.activity]} ` : ""}
-                      {formatNumber(run.distanceKm)} км
-                      {run.durationSec > 0 ? ` · ${formatDuration(run.durationSec)}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                  {cardioKind === "swim" && (
+                    <p className="hint">
+                      {kindStats.laps} дорожек по {SWIM_LAP_METERS} м · темп для бассейна не
+                      считаем
+                    </p>
+                  )}
+
+                  {/* Динамика по неделям: км или метры для плавания */}
+                  {kindWeekly.length >= 2 ? (
+                    <LineChart
+                      points={kindWeekly.map((p) => ({ label: weekLabel(p.week), value: p.value }))}
+                      format={(v) => String(Math.round(v))}
+                      unit={cardioKind === "swim" ? "м" : "км"}
+                      ariaLabel={`Динамика: ${ACTIVITY_LABELS[cardioKind]} по неделям`}
+                    />
+                  ) : (
+                    <p className="hint">
+                      Нужно хотя бы две недели записей, чтобы увидеть динамику.
+                    </p>
+                  )}
+
+                  <ul className="datalist">
+                    {kindRecent.map((run) => (
+                      <li key={run.id} className="datalist__row">
+                        <span>{weekLabel(run.date)}</span>
+                        <span className="datalist__value">
+                          {cardioKind === "swim"
+                            ? `${Math.round(run.distanceKm * 1000)} м · ${Math.round((run.distanceKm * 1000) / SWIM_LAP_METERS)} дорож.`
+                            : `${formatNumber(run.distanceKm)} км`}
+                          {run.durationSec > 0
+                            ? ` · ${formatDuration(run.durationSec)} · ${formatPace(paceSecPerKm(run.distanceKm, run.durationSec))}`
+                            : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </section>

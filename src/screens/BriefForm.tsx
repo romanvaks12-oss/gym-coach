@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ActivityType, Brief, MuscleGroup } from "../types";
 import { MUSCLE_LABELS, MUSCLE_ORDER } from "../domain/catalog";
 import { SORE_GROUP_OF } from "../core/readiness";
-import { formatPace, paceSecPerKm, parseDuration } from "../core/run";
+import { formatPace, paceSecPerKm, parseDuration, swimDistanceKm } from "../core/run";
 
 const GROUPS: { muscle: MuscleGroup; label: string }[] = [
   { muscle: "chest", label: "Грудь" },
@@ -73,7 +73,10 @@ export default function BriefForm({
   const [cardioTime, setCardioTime] = useState("");
   const [laps, setLaps] = useState("");
 
-  const cardioDistanceKm = cardioType === "swim" ? Number(laps) * 0.04 : Number(cardioDistance.replace(",", ".")) || 0;
+  const cardioDistanceKm =
+    cardioType === "swim"
+      ? swimDistanceKm(laps)
+      : Number(cardioDistance.replace(",", ".")) || 0;
   const cardioDurationSec = cardioType === "swim" ? 0 : parseDuration(cardioTime) ?? 0;
   const cardioPace = cardioType === "run" || cardioType === "bike"
     ? paceSecPerKm(cardioDistanceKm, cardioDurationSec)

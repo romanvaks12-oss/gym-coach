@@ -339,6 +339,69 @@ body {
 
 /* ---------- лист выбора (шторка снизу) ---------- */
 
+/* Модальное окно с размытым фоном: бриф перед тренировкой */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: fade-in 0.15s ease-out;
+}
+
+.modal-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 24px;
+  padding: 16px 14px calc(env(safe-area-inset-bottom) + 16px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: modal-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-sheet .screen {
+  padding-bottom: 0;
+}
+
+.modal-sheet__close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-left: auto;
+  display: block;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.modal-sheet__close:active {
+  background: color-mix(in srgb, var(--surface-3) 70%, var(--text));
+}
+
+@keyframes modal-pop {
+  from {
+    transform: translateY(14px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
 .bottomsheet-backdrop {
   position: fixed;
   inset: 0;
@@ -474,25 +537,61 @@ body {
 
 /* ---------- экран тренировки ---------- */
 
-.runner__progress {
+.runner__header {
   display: flex;
-  gap: 4px;
-  margin: 2px 0 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.runner__progress .seg {
-  flex: 1;
-  height: 4px;
-  border-radius: 999px;
+.runner__header-title {
+  font-size: var(--fs-footnote);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.linkbtn--danger {
+  color: var(--warn);
+}
+
+/* Точки-переключатели упражнений: серые → оранжевые → зелёные */
+.runner__dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.runner__dot {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 2px solid var(--surface-3);
+  border-radius: 50%;
   background: var(--surface-3);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.runner__progress .seg--done {
-  background: var(--accent);
+.runner__dot--pending {
+  background: var(--surface-3);
+  border-color: var(--surface-3);
 }
 
-.runner__progress .seg--live {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
+.runner__dot--active,
+.runner__dot--incomplete {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
+.runner__dot--done {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.runner__dot--current {
+  transform: scale(1.35);
+  border-color: var(--text);
 }
 
 .runner .input {
@@ -510,6 +609,37 @@ body {
 .runner__goal {
   font-size: var(--fs-headline);
   font-weight: 650;
+}
+
+/* Цель упражнения — компактной строкой внутри карточки подходов */
+.sets__targets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.sets__target-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.sets__target-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-dim);
+}
+
+.sets__target-value {
+  font-size: var(--fs-subhead);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .rest__time {
@@ -790,3 +920,14 @@ input,
 .range {
   accent-color: var(--accent);
 }
+.cardio-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.cardio-actions .chip { flex: 1; min-height: 44px; }
+
+.today-cardio {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.today-cardio h2 { margin: 0; font-weight: 600; }
+.today-cardio .cardio-actions { margin-top: 8px; }

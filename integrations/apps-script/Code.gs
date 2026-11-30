@@ -13,7 +13,7 @@
  */
 
 const TOKEN_FALLBACK = "PASTE_YOUR_TOKEN_HERE";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 function getToken() {
   try {
@@ -40,6 +40,11 @@ const SPEC = {
   body: {
     headers: ["id", "date", "weightKg", "waistCm", "createdAt"],
     formats: ["@", "@", "0.0#", "0.0#", "@"],
+  },
+  // Кардио: бег/плавание/велосипед. Длительность плавания не ведём — там 0.
+  runs: {
+    headers: ["id", "date", "activity", "distanceKm", "durationSec", "createdAt"],
+    formats: ["@", "@", "@", "0.0#", "0", "@"],
   },
   _meta: {
     headers: ["key", "value"],
@@ -101,7 +106,7 @@ function pushAll(data) {
   lock.waitLock(20000);
   try {
     const pushed = {};
-    ["workouts", "sets", "body"].forEach(function (name) {
+    ["workouts", "sets", "body", "runs"].forEach(function (name) {
       pushed[name] = upsert(name, data[name] || []);
     });
     putMeta("schemaVersion", SCHEMA_VERSION);
@@ -169,6 +174,7 @@ function readAll() {
     workouts: readRows("workouts"),
     sets: readRows("sets"),
     body: readRows("body"),
+    runs: readRows("runs"),
     schemaVersion: SCHEMA_VERSION,
   };
 }
@@ -228,5 +234,5 @@ function onOpen() {
 
 function setupSheets() {
   Object.keys(SPEC).forEach(ensureSheet);
-  SpreadsheetApp.getActiveSpreadsheet().toast("Листы готовы: workouts, sets, body, _meta");
+  SpreadsheetApp.getActiveSpreadsheet().toast("Листы готовы: workouts, sets, body, runs, _meta");
 }
