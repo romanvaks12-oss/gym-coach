@@ -330,18 +330,20 @@ export default function WorkoutRunner({
     setIndex(nextIndex);
   }
 
+  function goToExercise(target: number) {
+    setRestLeft(null);
+    setEditingId(null);
+    clearNotices();
+    setIndex(target);
+  }
+
   function next() {
     if (isLast) {
       const durationMin = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
       onFinish(logs, durationMin);
       return;
     }
-    setRestLeft(null);
-    setEditingId(null);
-    setError(null);
-    setWarning(null);
-    setConfirmPending(false);
-    setIndex((i) => i + 1);
+    goToExercise(index + 1);
   }
 
   const weightLabel = isBodyweight
@@ -364,20 +366,11 @@ export default function WorkoutRunner({
     <div className="screen runner">
       {/* === ШАПКА: прервать · название · добавить === */}
       <div className="runner__header">
-        <button type="button" className="linkbtn linkbtn--danger" onClick={onCancel}>
-          прервать
-        </button>
         <span className="runner__header-title">
-          {index + 1}/{items.length}
+          Упражнение {index + 1} из {items.length}
           {isExtra && " · доб."}
         </span>
-        <button type="button" className="linkbtn" onClick={() => setExtraOpen(true)}>
-          + упр.
-        </button>
-      </div>
-
-      {/* === ТОЧКИ-ПЕРЕКЛЮЧАТЕЛИ === */}
-      <div className="runner__dots" role="tablist" aria-label="Упражнения тренировки">
+        <div className="runner__dots" role="tablist" aria-label="Упражнения тренировки">
         {items.map((it, i) => (
           <button
             key={`${it.exerciseId}-${i}`}
@@ -386,14 +379,11 @@ export default function WorkoutRunner({
             title={it.name}
             aria-selected={i === index}
             className={`runner__dot runner__dot--${exerciseStatuses[i]}${i === index ? " runner__dot--current" : ""}`}
-            onClick={() => {
-              setRestLeft(null);
-              setEditingId(null);
-              clearNotices();
-              setIndex(i);
-            }}
+            onClick={() => goToExercise(i)}
           />
         ))}
+      </div>
+
       </div>
 
       <h1 className="screen__title">{item.name}</h1>
@@ -565,8 +555,19 @@ export default function WorkoutRunner({
         )}
       </section>
 
-      <button type="button" className={isLast ? "button" : "button button--ghost"} onClick={next}>
-        {isLast ? "Завершить тренировку" : "Следующее упражнение →"}
+      <nav className="runner-actions" aria-label="Действия тренировки">
+        <button type="button" className="linkbtn" aria-label="Предыдущее упражнение" title="Предыдущее упражнение"
+          disabled={index === 0} onClick={() => goToExercise(index - 1)}>←</button>
+        <button type="button" className="linkbtn" aria-label="Добавить упражнение" title="Добавить упражнение"
+          onClick={() => setExtraOpen(true)}>+</button>
+        <button type="button" className="linkbtn" aria-label="Следующее упражнение" title="Следующее упражнение"
+          disabled={isLast} onClick={next}>→</button>
+      </nav>
+      {isLast && <button type="button" className="button button--primary" onClick={next}>Завершить тренировку</button>}
+      <button type="button" className="linkbtn runner-stop" onClick={() => {
+        if (window.confirm("Прервать текущую тренировку?")) onCancel();
+      }}>
+        Прервать тренировку
       </button>
 
       {sheetOpen && <ExerciseSheet exercise={exercise} onClose={() => setSheetOpen(false)} />}

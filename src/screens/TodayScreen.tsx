@@ -1,3 +1,4 @@
+import { weekStart, weekLabel } from "../core/analytics";
 import { useEffect, useState } from "react";
 import type { ActiveSession, BodyMetric, Brief, MuscleGroup, RunLog, SetLog, Workout } from "../types";
 import { EXERCISES } from "../domain/catalog";
@@ -87,6 +88,36 @@ function weekWord(count: number): string {
   return "недель";
 }
 
+function ActivityMonth({ today, dates }: { today: string; dates: Set<string> }) {
+  const [offset, setOffset] = useState(0);
+  const first = new Date(today + "T12:00:00");
+  first.setDate(1);
+  first.setMonth(first.getMonth() + offset);
+  const month = todayIso(first).slice(0, 7);
+  const weeks: string[] = [];
+  for (let monday = weekStart(month + "-01"); monday.slice(0, 7) <= month; monday = addDaysIso(monday, 7)) {
+    weeks.push(monday);
+  }
+  return <div className="activity-month">
+    <div className="activity-month__nav">
+      <button className="mini" aria-label="Предыдущий месяц" onClick={() => setOffset(offset - 1)}>‹</button>
+      <strong aria-live="polite">{first.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })}</strong>
+      <button className="mini" aria-label="Следующий месяц" disabled={offset === 0} onClick={() => setOffset(offset + 1)}>›</button>
+    </div>
+    <table aria-label="Дни тренировок"><thead><tr><th>Нед.</th>{WEEKDAY_SHORT.map(d => <th key={d}>{d}</th>)}</tr></thead>
+      <tbody>{weeks.map(monday => <tr key={monday}><th scope="row">{weekLabel(monday)}</th>
+        {WEEKDAY_SHORT.map((_, i) => {
+          const day = addDaysIso(monday, i);
+          if (!day.startsWith(month)) return <td key={day} />;
+          const active = dates.has(day);
+          return <td key={day}><span className={active ? "trained" : ""} aria-current={day === today ? "date" : undefined}
+            aria-label={day + (active ? ": тренировка" : ": без записи")}>{Number(day.slice(-2))}</span></td>;
+        })}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 function addDaysIso(dateIso: string, days: number): string {
   const date = new Date(`${dateIso}T00:00:00`);
   if (Number.isNaN(date.getTime())) return dateIso;
@@ -124,11 +155,11 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
     loadWeekPlan().then(setWeek).catch(() => setWeek(DEFAULT_WEEK_PLAN));
     db.getAll<Workout>("workouts")
       .then((all) => {
-        setDoneDates(new Set(all.map((w) => w.date)));
+        setDoneDates(prev => new Set([...prev, ...all.map(w => w.date)]));
         const latest = [...all].sort((a, b) => (a.date < b.date ? 1 : -1))[0] ?? null;
         setLastWorkout(latest);
       })
-      .catch(() => setDoneDates(new Set()));
+      .catch(() => {});
     // Кардио тоже помечает день сделанным и входит в серию недель
     db.getAll<RunLog>("runs")
       .then((all) => setDoneDates((prev) => new Set([...prev, ...all.map((r) => r.date)])))
@@ -587,6 +618,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
                   <div className="ss">Лучшая: {streak.best}</div>
                 </div>
               </div>
+              <ActivityMonth today={today} dates={doneDates} />
             </section>
 
             {weighOpen && (

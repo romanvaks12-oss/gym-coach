@@ -931,3 +931,60 @@ input,
 
 .today-cardio h2 { margin: 0; font-weight: 600; }
 .today-cardio .cardio-actions { margin-top: 8px; }
+
+.today-cardio .chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 5px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  font-weight: 600;
+}
+.today-cardio .chip:hover, .today-cardio .chip:focus-visible {
+  outline: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+.today-cardio .chip:active { background: var(--surface-2); outline: 2px solid var(--accent); }
+.today-cardio [role="status"] { border-inline-start: 2px solid currentColor; padding-inline-start: 8px; }
+
+.linkbtn, .mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.runner-actions { display: grid; gap: 8px; }
+.runner-actions .button { border: 1px solid var(--accent-dim); }
+.runner-stop { align-self: center; color: #ffaaaa; margin-top: 8px; }
+.linkbtn:active, .mini:active { background: var(--surface-3); }
+.activity-month { margin-top: 12px; }
+.activity-month__nav { display: flex; align-items: center; justify-content: space-between; }
+.activity-month__nav strong::first-letter { text-transform: uppercase; }
+.activity-month__nav button { width: 44px; font-size: 20px; }
+.activity-month__nav button:disabled { opacity: .35; }
+.activity-month table { table-layout: fixed; width: 100%; border-spacing: 3px; text-align: center; font-variant-numeric: tabular-nums; }
+.activity-month th { font-size: 11px; color: var(--text-dim); }
+.activity-month td span { display: block; border-radius: 6px; background: var(--surface-2); color: var(--label-2); padding: 6px 0; font-size: 12px; }
+.activity-month td .trained { background: var(--accent); color: #101914; font-weight: 700; }
+.activity-month [aria-current="date"] { outline: 1px solid var(--text); }
+.runner__header-title { flex: 0 0 auto; }
+.runner__header .runner__dots { justify-content: flex-end; }
+.runner-actions {
+  grid-template-columns: repeat(3, 1fr);
+  position: sticky;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 2;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.runner-actions .linkbtn { font-size: 22px; line-height: 1; }
+.runner-actions button:disabled { opacity: .46; }

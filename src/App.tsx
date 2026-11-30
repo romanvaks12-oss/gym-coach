@@ -1,3 +1,4 @@
+import { isoWeekNumber } from "./core/analytics";
 import { useState } from "react";
 import AccessGate from "./components/AccessGate";
 import TodayScreen from "./screens/TodayScreen";
@@ -43,7 +44,7 @@ export default function App() {
         <header className="hdr">
           <div>
             <h1>{settingsOpen ? "Настройки" : "Gym Coach"}</h1>
-            <div className="sub">{todayLabel()}</div>
+            <div className="sub">{todayLabel()} · неделя {isoWeekNumber(todayIso())}</div>
           </div>
           {!settingsOpen && (
             <button

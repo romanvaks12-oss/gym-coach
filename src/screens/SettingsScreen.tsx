@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { useCallback, useEffect, useState } from "react";
 import type { AppSettings, BodyMetric } from "../types";
 import { countAll, exportAll, loadSettings, saveSettings } from "../storage/db";
@@ -213,7 +214,7 @@ export default function SettingsScreen({ onBack }: { onBack?: () => void } = {})
           ‹ Назад
         </button>
       )}
-      <h1 className="screen__title">Настройки</h1>
+      <p className="hint">Gym Coach · версия {version}</p>
 
       {error && <p className="card__text card__text--warn">{error}</p>}
 
@@ -248,7 +249,7 @@ export default function SettingsScreen({ onBack }: { onBack?: () => void } = {})
           <span className="field__label">Токен</span>
           <input
             className="input"
-            type="text"
+            type="password"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -279,7 +280,7 @@ export default function SettingsScreen({ onBack }: { onBack?: () => void } = {})
             onClick={onSync}
             disabled={!settings || status.tone === "busy"}
           >
-            Слить сейчас
+            Синхронизировать
           </button>
         </div>
 
