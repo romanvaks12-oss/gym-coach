@@ -2,18 +2,26 @@
    Навигация — network-first: свежий index.html, чтобы обновления были видны сразу.
    Офлайн — отдаём кэш. Остальные GET — stale-while-revalidate.
    Данные живут в IndexedDB, кэш их не теряет. */
-const CACHE = "gym-coach-v5";
+const CACHE = "gym-coach-v6";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./manifest.webmanifest"])));
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const page = await fetch("./", { cache: "reload" });
+    if (!page.ok) throw new Error("Cannot cache app shell");
+    const html = await page.clone().text();
+    const assets = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g), match => match[1]);
+    await cache.addAll(["./manifest.webmanifest", ...assets]);
+    await cache.put("./", page);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("gym-coach-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

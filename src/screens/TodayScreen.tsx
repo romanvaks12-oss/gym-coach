@@ -11,7 +11,7 @@ import {
 } from "../core/plan";
 import { computeReadiness, type ReadinessResult } from "../core/readiness";
 import { nowIso, todayIso } from "../core/dates";
-import { clearActiveSession, db, loadActiveSession, loadSettings, saveActiveSession } from "../storage/db";
+import { db, loadSettings } from "../storage/db";
 import { isConfigured, syncNow } from "../storage/sync";
 import { loadHistory, loadLastDay, saveLastDay } from "../storage/history";
 import { loadWeekPlan, saveWeekPlan } from "../storage/weekplan";
@@ -127,11 +127,16 @@ function addDaysIso(dateIso: string, days: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export default function TodayScreen({ startRequest = 0 }: { startRequest?: number }) {
+export default function TodayScreen({ startRequest, active, setActive, append }: {
+  startRequest: number;
+  active: ActiveSession | null;
+  setActive: React.Dispatch<React.SetStateAction<ActiveSession | null | undefined>>;
+  append: (item: PlanOption["items"][number]) => void;
+}) {
   const [step, setStep] = useState<Step>({ kind: "brief" });
   const [busy, setBusy] = useState(false);
   const [sync, setSync] = useState<SyncNote>({ kind: "idle" });
-  const [active, setActive] = useState<ActiveSession | null>(null);
+
   const [week, setWeek] = useState<WeekPlan>(DEFAULT_WEEK_PLAN);
   const [briefOpen, setBriefOpen] = useState(false);
   const [weighOpen, setWeighOpen] = useState(false);
@@ -151,7 +156,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
   const [bodyPoints, setBodyPoints] = useState<{ label: string; value: number }[]>([]);
 
   useEffect(() => {
-    loadActiveSession().then(setActive).catch(() => setActive(null));
+
     loadWeekPlan().then(setWeek).catch(() => setWeek(DEFAULT_WEEK_PLAN));
     db.getAll<Workout>("workouts")
       .then((all) => {
@@ -188,7 +193,9 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
 
   /** Кнопка «Начать» по центру нижнего меню: открыть бриф (или продолжить сессию) */
   useEffect(() => {
-    if (startRequest > 0) setBriefOpen(true);
+    if (!startRequest) return;
+    if (!active) setBriefOpen(true);
+    else if (step.kind !== "workout") resumeActive();
   }, [startRequest]);
 
   /** Быстрое взвешивание: точка на сегодня, сразу в локальную базу и в очередь синка */
@@ -303,7 +310,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
       index: 0,
       logs: [],
     };
-    void saveActiveSession(session);
+
     setActive(session);
     setStep({
       kind: "workout",
@@ -330,7 +337,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
   }
 
   async function cancelActive() {
-    await clearActiveSession();
+
     setActive(null);
     setStep({ kind: "brief" });
   }
@@ -369,7 +376,7 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
       });
     }
     await saveLastDay(plan.dayType, workout.date);
-    await clearActiveSession();
+
     setActive(null);
 
     const tonnage = logs.reduce((sum, l) => sum + l.weight * l.reps, 0);
@@ -693,28 +700,22 @@ export default function TodayScreen({ startRequest = 0 }: { startRequest?: numbe
   if (step.kind === "workout") {
     return (
       <WorkoutRunner
-        plan={step.plan}
+        plan={active?.plan ?? step.plan}
         exercises={EXERCISES}
         workoutId={step.workoutId}
         startedAt={step.startedAt}
         initialIndex={step.index}
         initialLogs={step.logs}
-        onProgress={(index, logs, items) => {
-          if (!active) return;
-          const updated: ActiveSession = {
-            ...active,
-            index,
-            logs,
-            plan: { ...active.plan, items },
-          };
-          setActive(updated);
-          void saveActiveSession(updated);
+        append={append}
+        onProgress={(index, logs) => {
+          setActive(current => current && current.workoutId === step.workoutId
+            ? { ...current, index, logs } : current);
         }}
         onFinish={(logs, minutes) =>
           onFinish(logs, minutes, step.plan, step.workoutId, step.readiness)
         }
         onCancel={() => {
-          void clearActiveSession();
+
           setActive(null);
           setStep({ kind: "brief" });
         }}

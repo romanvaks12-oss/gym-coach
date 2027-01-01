@@ -25,6 +25,7 @@ const ALL_MUSCLES: MuscleGroup[] = [
   "core",
   "traps",
   "forearms",
+  "adductors",
 ];
 
 const brief = (overrides: Partial<Brief> = {}): Brief => ({

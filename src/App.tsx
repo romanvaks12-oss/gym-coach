@@ -1,5 +1,8 @@
 import { isoWeekNumber } from "./core/analytics";
-import { useState } from "react";
+import type { ActiveSession } from "./types";
+import type { PlanItem } from "./core/plan";
+import { loadActiveSession, saveActiveSession, clearActiveSession } from "./storage/db";
+import { useEffect, useRef, useState } from "react";
 import AccessGate from "./components/AccessGate";
 import TodayScreen from "./screens/TodayScreen";
 import PlanScreen from "./screens/PlanScreen";
@@ -32,6 +35,35 @@ export default function App() {
   const [startSignal, setStartSignal] = useState(0);
   const [today] = useState(() => todayIso());
 
+  const [active, setActive] = useState<ActiveSession | null>();
+  const [storageError, setStorageError] = useState(false);
+  const writes = useRef(Promise.resolve());
+  useEffect(() => {
+    let alive = true;
+    loadActiveSession().then(session => {
+      if (alive) setActive(session);
+    }).catch(() => setStorageError(true));
+    return () => { alive = false; };
+  }, []);
+  const previous = useRef<ActiveSession | null>();
+  useEffect(() => {
+    const loaded = previous.current !== undefined;
+    previous.current = active;
+    if (!loaded || active === undefined) return;
+    writes.current = writes.current
+      .then(() => active ? saveActiveSession(active) : clearActiveSession())
+      .then(() => setStorageError(false))
+      .catch(() => setStorageError(true));
+  }, [active]);
+
+  function append(item: PlanItem) {
+    setActive(current => {
+      if (!current || current.workoutId !== active?.workoutId ||
+          current.plan.items.some(entry => entry.exerciseId === item.exerciseId)) return current;
+      return { ...current, plan: { ...current.plan, items: [...current.plan.items, item] } };
+    });
+  }
+
   function start() {
     setSettingsOpen(false);
     setTab("home");
@@ -59,14 +91,19 @@ export default function App() {
         </header>
 
         <main className="content">
+          {storageError && <p role="alert">Ошибка локального хранилища. Проверь доступное место.</p>}
+          {active !== undefined && (active || (tab === "home" && !settingsOpen)) && (
+            <div hidden={tab !== "home" || settingsOpen}>
+              <TodayScreen startRequest={startSignal} active={active} setActive={setActive} append={append} />
+            </div>
+          )}
           {settingsOpen ? (
             <SettingsScreen onBack={() => setSettingsOpen(false)} />
           ) : (
             <>
-              {tab === "home" && <TodayScreen startRequest={startSignal} />}
               {tab === "plan" && <PlanScreen todayIso={today} onStart={start} />}
               {tab === "stats" && <ProgressScreen />}
-              {tab === "exercises" && <CatalogScreen />}
+              {tab === "exercises" && <CatalogScreen active={active} append={append} onReturn={start} />}
             </>
           )}
         </main>
@@ -78,7 +115,7 @@ export default function App() {
                 key={t.id}
                 type="button"
                 className={t.id === tab ? "tab tab--active" : "tab"}
-                onClick={() => setTab(t.id)}
+                onClick={() => { setStartSignal(0); setTab(t.id); }}
                 aria-current={t.id === tab}
               >
                 <span className="tab__icon" aria-hidden="true">
@@ -97,7 +134,7 @@ export default function App() {
                 key={t.id}
                 type="button"
                 className={t.id === tab ? "tab tab--active" : "tab"}
-                onClick={() => setTab(t.id)}
+                onClick={() => { setStartSignal(0); setTab(t.id); }}
                 aria-current={t.id === tab}
               >
                 <span className="tab__icon" aria-hidden="true">

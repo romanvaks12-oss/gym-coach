@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Exercise, MuscleGroup } from "../types";
-import { MUSCLE_LABELS, MUSCLE_ORDER } from "../domain/catalog";
+import { matchesExercise, MUSCLE_LABELS, MUSCLE_ORDER } from "../domain/catalog";
 import { buildPlanItem, type PlanItem } from "../core/plan";
 import type { PerformedSet } from "../core/progression";
 import { formatKg } from "../core/validation";
@@ -55,7 +55,7 @@ export default function ExtraExerciseSheet({
     const q = query.trim().toLowerCase();
     return available
       .filter((ex) => muscle === "all" || ex.primaryMuscle === muscle)
-      .filter((ex) => q === "" || ex.name.toLowerCase().includes(q))
+      .filter((ex) => q === "" || matchesExercise(ex, q))
       .map((exercise) => ({
         exercise,
         item: buildPlanItem({ exercise, history, volumeMultiplier }),

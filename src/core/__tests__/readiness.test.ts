@@ -42,7 +42,7 @@ describe("computeReadiness", () => {
   it("болезненность 7 блокирует группу, 6 — нет", () => {
     const result = computeReadiness(brief({ soreness: { quads: 7, back: 6 } }));
     // «Ноги» в брифе — это квадрицепс, бицепс бедра, ягодицы и икры
-    expect(result.blockedGroups).toEqual(["quads", "hamstrings", "glutes", "calves"]);
+    expect(result.blockedGroups).toEqual(["quads", "hamstrings", "glutes", "calves", "adductors"]);
   });
 
   it("средняя болезненность 4–6 не блокирует, но и не игнорируется", () => {

@@ -14,6 +14,7 @@ export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   calves: "Икры",
   core: "Пресс",
   traps: "Трапеции",
+  adductors: "Приводящие",
   forearms: "Предплечья",
 };
 
@@ -41,6 +42,7 @@ export const MUSCLE_ORDER: MuscleGroup[] = [
   "calves",
   "core",
   "traps",
+  "adductors",
   "forearms",
 ];
 
@@ -53,15 +55,17 @@ export interface CatalogFilter {
   muscle: MuscleGroup | "all";
 }
 
+function normalize(text: string) {
+  return text.toLowerCase().replace(/ё/g, "е").trim();
+}
+
+export function matchesExercise(ex: Exercise, query: string) {
+  const searchable = normalize([ex.name, ex.aliases, MUSCLE_LABELS[ex.primaryMuscle],
+    EQUIPMENT_LABELS[ex.equipment]].join(" "));
+  return normalize(query).split(/\s+/).every(word => searchable.includes(word));
+}
+
 export function filterExercises({ query, muscle }: CatalogFilter): Exercise[] {
-  const q = query.trim().toLowerCase();
-  return EXERCISES.filter((e) => {
-    if (muscle !== "all" && e.primaryMuscle !== muscle) return false;
-    if (!q) return true;
-    return (
-      e.name.toLowerCase().includes(q) ||
-      MUSCLE_LABELS[e.primaryMuscle].toLowerCase().includes(q) ||
-      EQUIPMENT_LABELS[e.equipment].toLowerCase().includes(q)
-    );
-  });
+  return EXERCISES.filter(ex =>
+    (muscle === "all" || ex.primaryMuscle === muscle) && matchesExercise(ex, query));
 }

@@ -70,18 +70,18 @@
     "score": 1
   },
   "machine-hack-squat": {
-    "dbId": "Barbell_Hack_Squat",
-    "nameEn": "Barbell Hack Squat",
+    "dbId": "Hack_Squat",
+    "nameEn": "Hack Squat",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Hack_Squat/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Hack_Squat/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Hack_Squat/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Hack_Squat/1.jpg"
     ],
     "primaryMuscles": [
       "quadriceps"
     ],
     "secondaryMuscles": [
       "calves",
-      "forearms",
+      "glutes",
       "hamstrings"
     ],
     "score": 1
@@ -184,11 +184,11 @@
     "score": 1
   },
   "db-walking-lunge": {
-    "dbId": "Barbell_Walking_Lunge",
-    "nameEn": "Barbell Walking Lunge",
+    "dbId": "Dumbbell_Lunges",
+    "nameEn": "Dumbbell Lunges",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Walking_Lunge/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Walking_Lunge/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Lunges/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Lunges/1.jpg"
     ],
     "primaryMuscles": [
       "quadriceps"
@@ -201,11 +201,11 @@
     "score": 1
   },
   "cable-glute-kickback": {
-    "dbId": "Glute_Kickback",
-    "nameEn": "Glute Kickback",
+    "dbId": "One-Legged_Cable_Kickback",
+    "nameEn": "One-Legged Cable Kickback",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Glute_Kickback/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Glute_Kickback/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/One-Legged_Cable_Kickback/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/One-Legged_Cable_Kickback/1.jpg"
     ],
     "primaryMuscles": [
       "glutes"
@@ -229,11 +229,11 @@
     "score": 1
   },
   "machine-seated-calf-raise": {
-    "dbId": "Barbell_Seated_Calf_Raise",
-    "nameEn": "Barbell Seated Calf Raise",
+    "dbId": "Seated_Calf_Raise",
+    "nameEn": "Seated Calf Raise",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Seated_Calf_Raise/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Seated_Calf_Raise/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Calf_Raise/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Calf_Raise/1.jpg"
     ],
     "primaryMuscles": [
       "calves"
@@ -306,11 +306,11 @@
     "score": 1
   },
   "machine-chest-press": {
-    "dbId": "Dumbbell_Bench_Press",
-    "nameEn": "Dumbbell Bench Press",
+    "dbId": "Machine_Bench_Press",
+    "nameEn": "Machine Bench Press",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Bench_Press/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Bench_Press/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Bench_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Bench_Press/1.jpg"
     ],
     "primaryMuscles": [
       "chest"
@@ -398,17 +398,16 @@
     "score": 1
   },
   "db-shoulder-press": {
-    "dbId": "Barbell_Shoulder_Press",
-    "nameEn": "Barbell Shoulder Press",
+    "dbId": "Dumbbell_Shoulder_Press",
+    "nameEn": "Dumbbell Shoulder Press",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Shoulder_Press/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Shoulder_Press/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Shoulder_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Shoulder_Press/1.jpg"
     ],
     "primaryMuscles": [
       "shoulders"
     ],
     "secondaryMuscles": [
-      "chest",
       "triceps"
     ],
     "score": 1
@@ -471,11 +470,11 @@
     "score": 1
   },
   "db-shrug": {
-    "dbId": "Barbell_Shrug",
-    "nameEn": "Barbell Shrug",
+    "dbId": "Dumbbell_Shrug",
+    "nameEn": "Dumbbell Shrug",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Shrug/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Shrug/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Shrug/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Dumbbell_Shrug/1.jpg"
     ],
     "primaryMuscles": [
       "traps"
@@ -568,18 +567,18 @@
     "score": 1
   },
   "machine-chest-supported-row": {
-    "dbId": "T-Bar_Row_with_Handle",
-    "nameEn": "T-Bar Row with Handle",
+    "dbId": "Leverage_Iso_Row",
+    "nameEn": "Leverage Iso Row",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/T-Bar_Row_with_Handle/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/T-Bar_Row_with_Handle/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_Iso_Row/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_Iso_Row/1.jpg"
     ],
     "primaryMuscles": [
-      "middle back"
+      "lats"
     ],
     "secondaryMuscles": [
       "biceps",
-      "lats"
+      "middle back"
     ],
     "score": 1
   },
@@ -656,18 +655,16 @@
     "score": 1
   },
   "machine-preacher-curl": {
-    "dbId": "Cable_Preacher_Curl",
-    "nameEn": "Cable Preacher Curl",
+    "dbId": "Machine_Preacher_Curls",
+    "nameEn": "Machine Preacher Curls",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Cable_Preacher_Curl/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Cable_Preacher_Curl/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Preacher_Curls/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Preacher_Curls/1.jpg"
     ],
     "primaryMuscles": [
       "biceps"
     ],
-    "secondaryMuscles": [
-      "forearms"
-    ],
+    "secondaryMuscles": [],
     "score": 1
   },
   "cable-curl": {
@@ -807,11 +804,11 @@
     "score": 1
   },
   "db-wrist-curl": {
-    "dbId": "Seated_Palm-Up_Barbell_Wrist_Curl",
-    "nameEn": "Seated Palm-Up Barbell Wrist Curl",
+    "dbId": "Seated_Dumbbell_Palms-Up_Wrist_Curl",
+    "nameEn": "Seated Dumbbell Palms-Up Wrist Curl",
     "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Palm-Up_Barbell_Wrist_Curl/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Palm-Up_Barbell_Wrist_Curl/1.jpg"
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Dumbbell_Palms-Up_Wrist_Curl/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Dumbbell_Palms-Up_Wrist_Curl/1.jpg"
     ],
     "primaryMuscles": [
       "forearms"
@@ -857,21 +854,6 @@
     ],
     "score": 1
   },
-  "machine-glute-kickback": {
-    "dbId": "Glute_Kickback",
-    "nameEn": "Glute Kickback",
-    "images": [
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Glute_Kickback/0.jpg",
-      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Glute_Kickback/1.jpg"
-    ],
-    "primaryMuscles": [
-      "glutes"
-    ],
-    "secondaryMuscles": [
-      "hamstrings"
-    ],
-    "score": 1
-  },
   "machine-hip-abduction": {
     "dbId": "Thigh_Abductor",
     "nameEn": "Thigh Abductor",
@@ -885,6 +867,197 @@
     "secondaryMuscles": [
       "glutes"
     ],
+    "score": 1
+  },
+  "machine-shoulder-press": {
+    "dbId": "Machine_Shoulder_Military_Press",
+    "nameEn": "Machine Shoulder (Military) Press",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Shoulder_Military_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Machine_Shoulder_Military_Press/1.jpg"
+    ],
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "triceps"
+    ],
+    "score": 1
+  },
+  "machine-reverse-fly": {
+    "dbId": "Reverse_Machine_Flyes",
+    "nameEn": "Reverse Machine Flyes",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Reverse_Machine_Flyes/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Reverse_Machine_Flyes/1.jpg"
+    ],
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "score": 1
+  },
+  "machine-incline-press": {
+    "dbId": "Leverage_Incline_Chest_Press",
+    "nameEn": "Leverage Incline Chest Press",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_Incline_Chest_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_Incline_Chest_Press/1.jpg"
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "score": 1
+  },
+  "smith-bench-press": {
+    "dbId": "Smith_Machine_Bench_Press",
+    "nameEn": "Smith Machine Bench Press",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Smith_Machine_Bench_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Smith_Machine_Bench_Press/1.jpg"
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "score": 1
+  },
+  "smith-incline-press": {
+    "dbId": "Smith_Machine_Incline_Bench_Press",
+    "nameEn": "Smith Machine Incline Bench Press",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Smith_Machine_Incline_Bench_Press/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Smith_Machine_Incline_Bench_Press/1.jpg"
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "score": 1
+  },
+  "cable-neutral-pulldown": {
+    "dbId": "V-Bar_Pulldown",
+    "nameEn": "V-Bar Pulldown",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/V-Bar_Pulldown/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/V-Bar_Pulldown/1.jpg"
+    ],
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "biceps",
+      "middle back",
+      "shoulders"
+    ],
+    "score": 1
+  },
+  "machine-high-row": {
+    "dbId": "Leverage_High_Row",
+    "nameEn": "Leverage High Row",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_High_Row/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Leverage_High_Row/1.jpg"
+    ],
+    "primaryMuscles": [
+      "middle back"
+    ],
+    "secondaryMuscles": [
+      "lats"
+    ],
+    "score": 1
+  },
+  "machine-seated-leg-curl": {
+    "dbId": "Seated_Leg_Curl",
+    "nameEn": "Seated Leg Curl",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Leg_Curl/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Seated_Leg_Curl/1.jpg"
+    ],
+    "primaryMuscles": [
+      "hamstrings"
+    ],
+    "secondaryMuscles": [],
+    "score": 1
+  },
+  "machine-hip-adduction": {
+    "dbId": "Thigh_Adductor",
+    "nameEn": "Thigh Adductor",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Thigh_Adductor/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Thigh_Adductor/1.jpg"
+    ],
+    "primaryMuscles": [
+      "adductors"
+    ],
+    "secondaryMuscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "score": 1
+  },
+  "db-incline-curl": {
+    "dbId": "Incline_Dumbbell_Curl",
+    "nameEn": "Incline Dumbbell Curl",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Incline_Dumbbell_Curl/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Incline_Dumbbell_Curl/1.jpg"
+    ],
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "score": 1
+  },
+  "cable-overhead-extension": {
+    "dbId": "Cable_Rope_Overhead_Triceps_Extension",
+    "nameEn": "Cable Rope Overhead Triceps Extension",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Cable_Rope_Overhead_Triceps_Extension/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Cable_Rope_Overhead_Triceps_Extension/1.jpg"
+    ],
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "score": 1
+  },
+  "bb-reverse-curl": {
+    "dbId": "Reverse_Barbell_Curl",
+    "nameEn": "Reverse Barbell Curl",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Reverse_Barbell_Curl/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Reverse_Barbell_Curl/1.jpg"
+    ],
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "forearms"
+    ],
+    "score": 1
+  },
+  "bodyweight-knee-raise": {
+    "dbId": "Knee_Hip_Raise_On_Parallel_Bars",
+    "nameEn": "Knee/Hip Raise On Parallel Bars",
+    "images": [
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Knee_Hip_Raise_On_Parallel_Bars/0.jpg",
+      "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Knee_Hip_Raise_On_Parallel_Bars/1.jpg"
+    ],
+    "primaryMuscles": [
+      "abdominals"
+    ],
+    "secondaryMuscles": [],
     "score": 1
   }
 }

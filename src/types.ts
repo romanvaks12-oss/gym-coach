@@ -16,6 +16,7 @@ export type MuscleGroup =
   | "calves"
   | "core"
   | "traps"
+  | "adductors"
   | "forearms";
 
 export type Equipment =
@@ -38,6 +39,8 @@ export type Pattern =
 export type Measure = "reps" | "time";
 
 export interface Exercise {
+  aliases?: string;
+  manualOnly?: boolean;
   id: string;
   name: string;
   primaryMuscle: MuscleGroup;
