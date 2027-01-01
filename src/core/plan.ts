@@ -232,6 +232,9 @@ export function buildPlanItem({
     const best = lastSets.length > 0 ? Math.max(...lastSets.map((s) => s.reps)) : 2;
     repLow = Math.max(2, Math.min(best, 5));
     repHigh = Math.min(10, repLow + 1);
+  } else if (ex.id === "bodyweight-knee-raise") {
+    repLow = 8;
+    repHigh = 15;
   } else if (isBodyweight && lastSets.length > 0) {
     // Свой вес: диапазон берём от фактического результата, а не «10–15»
     const best = Math.max(...lastSets.map((s) => s.reps));
@@ -356,7 +359,7 @@ function pickExercise(
   todayIso: string,
 ): Exercise | undefined {
   const base = exercises.filter(
-    (ex) => slot.muscles.includes(ex.primaryMuscle) && !used.has(ex.id) && recovery.ready(ex.primaryMuscle),
+    (ex) => !ex.manualOnly && slot.muscles.includes(ex.primaryMuscle) && !used.has(ex.id) && recovery.ready(ex.primaryMuscle),
   );
   const preferred = slot.patterns ? base.filter((ex) => slot.patterns!.includes(ex.pattern)) : base;
   const pool = preferred.length > 0 ? preferred : base;
@@ -498,6 +501,7 @@ const FOCUS_PATTERNS: Record<MuscleGroup, Pattern[]> = {
   calves: ["isolation"],
   core: ["core", "isolation"],
   traps: ["isolation", "pull"],
+  adductors: ["isolation"],
   forearms: ["isolation", "pull"],
 };
 
@@ -514,6 +518,7 @@ const FOCUS_ORDER: MuscleGroup[] = [
   "biceps",
   "traps",
   "calves",
+  "adductors",
   "forearms",
   "core",
 ];
@@ -532,7 +537,7 @@ function rankedForFocus(
   todayIso: string,
 ): Exercise[] {
   const patterns = FOCUS_PATTERNS[muscle] ?? [];
-  const pool = exercises.filter((ex) => ex.primaryMuscle === muscle && !used.has(ex.id));
+  const pool = exercises.filter((ex) => (muscle === "adductors" || !ex.manualOnly) && ex.primaryMuscle === muscle && !used.has(ex.id));
   const rank = (ex: Exercise) => {
     const index = patterns.indexOf(ex.pattern);
     return index === -1 ? patterns.length : index;

@@ -37,6 +37,7 @@ export const SORE_GROUP_OF: Record<MuscleGroup, MuscleGroup> = {
   shoulders: "shoulders",
   biceps: "biceps",
   triceps: "triceps",
+  adductors: "quads",
   forearms: "biceps",
   core: "core",
 };

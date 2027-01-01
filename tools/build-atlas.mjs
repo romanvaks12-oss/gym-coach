@@ -28,6 +28,7 @@ const GROUPS = {
   FOREARMS: "forearms",
   CORE: "core",
   QUADS: "quads",
+  ADDUCTORS: "adductors",
   HAMSTRINGS: "hamstrings",
   GLUTES: "glutes",
   CALVES: "calves",
@@ -159,4 +160,4 @@ const counts = {
 };
 console.log(`atlas.ts: ${round(lines.join("\n").length / 1024)} КБ`);
 console.log(`тел: ${counts.body}, мышц: ${counts.muscles}, линий: ${counts.details}`);
-console.log(`группы (${counts.groups.length}/13): ${counts.groups.join(", ")}`);
+console.log(`группы (${counts.groups.length}/14): ${counts.groups.join(", ")}`);

@@ -29,6 +29,7 @@ export default function WorkoutRunner({
   startedAt,
   initialIndex = 0,
   initialLogs = [],
+  append,
   onProgress,
   onFinish,
   onCancel,
@@ -39,12 +40,15 @@ export default function WorkoutRunner({
   startedAt: number;
   initialIndex?: number;
   initialLogs?: SetLog[];
+  append?: (item: PlanItem) => void;
   onProgress?: (index: number, logs: SetLog[], items: PlanItem[]) => void;
   onFinish: (logs: SetLog[], durationMin: number) => void;
   onCancel: () => void;
 }) {
   const [index, setIndex] = useState(initialIndex);
-  const [items, setItems] = useState<PlanItem[]>(plan.items);
+  const [previewItems, setPreviewItems] = useState(plan.items);
+  const items = append ? plan.items : previewItems;
+  const [originalCount] = useState(items.length);
   const [logs, setLogs] = useState<SetLog[]>(initialLogs);
   const [weight, setWeight] = useState("");
   const [extraWeight, setExtraWeight] = useState("");
@@ -204,7 +208,7 @@ export default function WorkoutRunner({
   const isLast = index === items.length - 1;
   const nextSetNumber = ownLogs.length + 1;
   /** Упражнение добавлено по ходу тренировки, а не из плана */
-  const isExtra = !plan.items.some((entry) => entry.exerciseId === item.exerciseId);
+  const isExtra = index >= originalCount;
 
   function clearNotices() {
     setError(null);
@@ -320,7 +324,8 @@ export default function WorkoutRunner({
 
   function addExtra(extra: PlanItem) {
     const nextIndex = items.length;
-    setItems((prev) => [...prev, extra]);
+    if (append) append(extra);
+    else setPreviewItems(prev => [...prev, extra]);
     setExtraOpen(false);
     setRestLeft(null);
     setEditingId(null);

@@ -988,3 +988,8 @@ input,
 }
 .runner-actions .linkbtn { font-size: 22px; line-height: 1; }
 .runner-actions button:disabled { opacity: .46; }
+
+.exercise--active { display: flex; align-items: center; padding-right: 8px; }
+.exercise--active .exercise__head { flex: 1; min-width: 0; }
+.catalog-add { min-width: 44px; min-height: 44px; white-space: normal; }
+.catalog-add:enabled { font-size: 22px; }

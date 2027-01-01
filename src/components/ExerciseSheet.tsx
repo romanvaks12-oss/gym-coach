@@ -4,9 +4,11 @@ import { mediaFor } from "../domain/media";
 import MuscleMap from "./MuscleMap";
 
 export default function ExerciseSheet({
+  children,
   exercise,
   onClose,
 }: {
+  children?: React.ReactNode;
   exercise: Exercise;
   onClose: () => void;
 }) {
@@ -29,6 +31,7 @@ export default function ExerciseSheet({
             ✕
           </button>
         </header>
+        {children}
 
         {media && media.images.length > 0 && (
           <div className="media">
